@@ -1,0 +1,965 @@
+/* 하루와 사라진 이름 — 손제본 사건책 스타일 (전역 오염을 막기 위해 .haru 아래에만 적용) */
+.haru {
+  --paper: #f6efdf;
+  --paper2: #efe5cf;
+  --ink: #1f2a4a;
+  --ink2: #4a5476;
+  --pencil: #f2c14e;
+  --ribbon: #1b1b24;
+  --ok: #2f7d5b;
+  --warn: #b4472f;
+  --line: #d9ccb0;
+  --hand: "Nanum Pen Script", cursive;
+  --body: "Gowun Dodum", system-ui, sans-serif;
+  min-height: 100vh;
+  background: #26304f radial-gradient(circle at 50% 0, #33406a, #1a2140 70%);
+  color: var(--ink);
+  font-family: var(--body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.haru * {
+  box-sizing: border-box;
+}
+.haru button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.haru .book {
+  width: min(1180px, 100%);
+  min-height: min(720px, calc(100vh - 32px));
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow:
+    0 30px 60px #0007,
+    inset 0 0 0 1px #fff6,
+    inset 0 0 80px #c9b78a55;
+  position: relative;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+}
+.haru .book::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent 0 31px, #d9ccb033 31px 32px);
+  pointer-events: none;
+}
+.haru .top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 2px dashed var(--line);
+  position: relative;
+}
+.haru .chip {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 99px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+.haru .top h1 {
+  font-size: 1.15rem;
+  margin: 0;
+  font-weight: bold;
+}
+.haru .top .goal {
+  margin-left: auto;
+  font-size: 0.95rem;
+  color: var(--ink2);
+}
+.haru .scene {
+  flex: 1;
+  position: relative;
+  display: flex;
+}
+
+/* 도입 */
+.haru .intro {
+  align-items: stretch;
+}
+.haru .page {
+  flex: 1;
+  padding: 28px;
+  position: relative;
+}
+.haru .page + .page {
+  border-left: 2px solid var(--line);
+  box-shadow: inset 12px 0 20px -14px #0003;
+}
+.haru .polaroid {
+  background: #fff;
+  padding: 12px 12px 40px;
+  box-shadow: 0 8px 18px #0003;
+  transform: rotate(-2deg);
+  max-width: 470px;
+  margin: 10px auto;
+  position: relative;
+}
+.haru .polaroid svg {
+  width: 100%;
+  display: block;
+  background: #2b3560;
+  border-radius: 2px;
+}
+.haru .polaroid .cap {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--hand);
+  font-size: 1.6rem;
+  color: var(--ink2);
+}
+.haru .haru-hit {
+  cursor: pointer;
+}
+.haru .roll {
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  padding: 18px 22px;
+  max-width: 420px;
+  margin: 10px auto;
+  transform: rotate(1deg);
+  box-shadow: 0 6px 14px #0002;
+}
+.haru .roll h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: bold;
+}
+.haru .roll ol {
+  margin: 0;
+  padding-left: 28px;
+  line-height: 2.05;
+  font-size: 1rem;
+  list-style: decimal;
+}
+.haru .roll li.blank {
+  color: transparent;
+  border-bottom: 2px dashed var(--warn);
+  position: relative;
+}
+.haru .roll li.blank::marker {
+  color: var(--warn);
+}
+.haru .roll li.blank::after {
+  content: "(이름 없음)";
+  color: var(--warn);
+  position: absolute;
+  left: 0;
+  font-size: 0.9rem;
+}
+.haru .tap-hint {
+  font-family: var(--hand);
+  font-size: 1.6rem;
+  color: #c48a12;
+  text-align: center;
+  margin-top: 8px;
+  animation: haru-bob 1.6s ease-in-out infinite;
+}
+@keyframes haru-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* 대사창 */
+.haru .talk {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  background: var(--ink);
+  color: #fff8e6;
+  border-radius: 14px;
+  padding: 16px 20px 16px 84px;
+  box-shadow: 0 10px 24px #0005;
+  z-index: 10;
+  cursor: pointer;
+  min-height: 84px;
+  text-align: left;
+  border: 0;
+}
+.haru .talk .who {
+  font-size: 0.85rem;
+  color: var(--pencil);
+  margin-bottom: 4px;
+}
+.haru .talk .say {
+  font-size: 1.08rem;
+  line-height: 1.6;
+  padding-bottom: 14px;
+}
+.haru .talk .next {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.haru .talk .face {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fff8e6;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+}
+.haru .talk .who,
+.haru .talk .say {
+  display: block;
+}
+.haru .dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--pencil);
+}
+
+/* 작업대 */
+.haru .work {
+  flex-direction: row;
+}
+.haru .desk {
+  flex: 2;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.haru .side {
+  flex: 1;
+  padding: 18px 20px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #efe5cf66;
+  min-width: 0;
+}
+.haru .tabs {
+  display: flex;
+  gap: 8px;
+}
+.haru .tab {
+  flex: 1;
+  border: 2px solid var(--ink);
+  background: transparent;
+  border-radius: 10px 10px 0 0;
+  padding: 10px;
+  font-size: 1rem;
+  color: var(--ink);
+  min-height: 48px;
+}
+.haru .tab.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.haru .tab small {
+  display: block;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+.haru .sheet {
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 0 0 10px 10px;
+  padding: 10px;
+  overflow-x: auto;
+  box-shadow: 0 6px 0 #0001;
+}
+.haru .sheet .where {
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  margin: 0 0 4px 4px;
+}
+.haru table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  width: 100%;
+  font-size: 0.86rem;
+}
+.haru th {
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--ink2);
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: var(--paper2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.haru th:hover {
+  background: #e6d8b6;
+}
+.haru td {
+  padding: 7px 6px;
+  border-radius: 6px;
+  background: #f8f2e3;
+  cursor: pointer;
+  position: relative;
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.3;
+  transition: background 0.15s;
+}
+.haru td:hover {
+  outline: 2px solid var(--pencil);
+}
+.haru td.hid {
+  background: var(--ribbon);
+  color: transparent;
+}
+.haru td.hid::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 2px;
+  background: #555;
+  opacity: 0.6;
+}
+.haru td.namecell {
+  font-weight: bold;
+}
+.haru td.nowrap {
+  white-space: nowrap;
+}
+.haru td .mk {
+  font-size: 1.05rem;
+}
+.haru td .none {
+  color: #b9ab8c;
+}
+.haru .legend {
+  font-size: 0.85rem;
+  color: var(--ink2);
+  margin: 0;
+}
+.haru .btnrow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.haru .btn {
+  border: 2px solid var(--ink);
+  background: var(--pencil);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 1.02rem;
+  min-height: 48px;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.1s;
+}
+.haru .btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+.haru .btn.ghost {
+  background: transparent;
+  box-shadow: none;
+}
+.haru .btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.haru .side h2 {
+  font-size: 1.05rem;
+  margin: 0;
+  font-weight: bold;
+}
+.haru .readers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  max-height: 430px;
+  padding-right: 4px;
+}
+.haru .card {
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--ink2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  animation: haru-pop 0.25s ease-out both;
+}
+.haru .card.ok {
+  border-left-color: var(--ok);
+}
+.haru .card.bad {
+  border-left-color: var(--warn);
+}
+.haru .card.clue {
+  border-left-color: var(--pencil);
+  background: #fff7dc;
+}
+.haru .card b {
+  font-size: 0.85rem;
+}
+@keyframes haru-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.haru .tally {
+  display: flex;
+  gap: 10px;
+}
+.haru .tally div {
+  flex: 1;
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  text-align: center;
+}
+.haru .tally strong {
+  display: block;
+  font-size: 1.4rem;
+}
+.haru .tally small {
+  display: block;
+  font-size: 0.72rem;
+}
+.haru .log {
+  font-size: 0.82rem;
+  color: var(--ink2);
+  margin: 0;
+}
+.haru .empty {
+  color: var(--ink2);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+/* 원본 서랍 · 정리 · 기록 */
+.haru .center {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 26px;
+  gap: 16px;
+  text-align: center;
+}
+.haru .q {
+  font-size: 1.4rem;
+  margin: 0;
+}
+.haru .sub {
+  color: var(--ink2);
+  margin: 0;
+  max-width: 640px;
+  line-height: 1.6;
+}
+.haru .opts {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.haru .opt {
+  width: min(330px, 100%);
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 18px;
+  text-align: left;
+  font-size: 1rem;
+  line-height: 1.5;
+  box-shadow: 0 5px 0 var(--ink);
+  color: var(--ink);
+}
+.haru .opt:hover {
+  background: #fff4cf;
+}
+.haru .opt.dim {
+  opacity: 0.45;
+}
+.haru .opt .t {
+  font-weight: bold;
+  display: block;
+  margin-bottom: 6px;
+}
+.haru .reveal {
+  width: min(680px, 100%);
+  background: #fffdf6;
+  border: 2px dashed var(--ink2);
+  border-radius: 14px;
+  padding: 16px 20px;
+  text-align: left;
+  line-height: 1.7;
+}
+.haru .reveal .nx {
+  color: #7a6a3c;
+}
+.haru .sentences {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+.haru .sent {
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 1.12rem;
+  line-height: 2.3;
+}
+.haru .sent.right {
+  border-color: var(--ok);
+  box-shadow: inset 6px 0 0 var(--ok);
+}
+.haru .slot {
+  display: inline-block;
+  min-width: 110px;
+  min-height: 38px;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  margin: 0 4px;
+  text-align: center;
+  border-radius: 6px 6px 0 0;
+  padding: 0 8px;
+  vertical-align: middle;
+  line-height: 38px;
+  background: #f3ead4;
+  font-size: inherit;
+  color: var(--ink);
+}
+.haru .slot.filled {
+  background: #fff1c4;
+  font-weight: bold;
+}
+.haru .slot.sel {
+  outline: 3px solid var(--pencil);
+}
+.haru .bank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: min(760px, 100%);
+}
+.haru .word {
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-height: 44px;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.haru .word.sel {
+  background: var(--pencil);
+}
+.haru .fb {
+  min-height: 1.6em;
+  color: var(--ink2);
+  font-size: 1rem;
+  margin: 0;
+}
+.haru .record {
+  width: min(760px, 100%);
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 22px;
+  text-align: left;
+  line-height: 1.75;
+  box-shadow: 0 8px 18px #0002;
+}
+.haru .record h3 {
+  margin: 0 0 6px;
+  font-family: var(--hand);
+  font-size: 1.9rem;
+  font-weight: normal;
+}
+.haru .record dt {
+  font-weight: bold;
+  margin-top: 6px;
+}
+.haru .record dd {
+  margin: 0 0 0 2px;
+}
+.haru .record u {
+  text-decoration-color: var(--pencil);
+  text-decoration-thickness: 3px;
+}
+.haru .share {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  background: #fffdf6;
+  border: 2px dashed var(--ink2);
+  border-radius: 12px;
+  padding: 14px 18px;
+  width: min(760px, 100%);
+  text-align: left;
+}
+.haru .share img {
+  width: 150px;
+  height: 150px;
+  image-rendering: pixelated;
+  background: #fff;
+  border-radius: 6px;
+}
+.haru .share select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  min-height: 40px;
+}
+.haru .share code {
+  font-size: 0.75rem;
+  color: var(--ink2);
+  word-break: break-all;
+}
+
+/* 수첩 · 알림 */
+.haru .nbBtn {
+  border: 2px solid var(--ink);
+  background: #fffdf6;
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: 0.92rem;
+  min-height: 40px;
+  color: var(--ink);
+  margin-left: 12px;
+}
+.haru .nbBtn.ping {
+  animation: haru-ping 0.6s ease-out 2;
+}
+@keyframes haru-ping {
+  50% {
+    background: var(--pencil);
+    transform: scale(1.08);
+  }
+}
+.haru .notebook {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 100%);
+  background: #fffaf0;
+  border-left: 3px solid var(--ink);
+  z-index: 20;
+  transform: translateX(105%);
+  visibility: hidden;
+  transition:
+    transform 0.25s,
+    visibility 0.25s;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -10px 0 30px #0003;
+}
+.haru .notebook.on {
+  transform: none;
+  visibility: visible;
+}
+.haru .notebook header {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 2px dashed var(--line);
+}
+.haru .notebook header h2 {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 1.8rem;
+  font-weight: normal;
+}
+.haru .notebook header button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font-size: 1.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ink);
+}
+.haru .nbTabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px;
+}
+.haru .nbTabs button {
+  flex: 1;
+  border: 2px solid var(--ink);
+  background: none;
+  border-radius: 8px;
+  padding: 6px;
+  min-height: 40px;
+  color: var(--ink);
+}
+.haru .nbTabs button.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.haru .nbList {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.haru .nbList .e {
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.haru .nbList .e b {
+  font-size: 0.82rem;
+  color: var(--ink2);
+}
+.haru .toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  background: var(--ink);
+  color: #fff8e6;
+  border: 2px solid var(--pencil);
+  border-radius: 12px;
+  padding: 10px 18px;
+  z-index: 30;
+  transition: all 0.3s;
+  pointer-events: none;
+  font-size: 1rem;
+  max-width: 90%;
+}
+.haru .toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 교사 화면 */
+.haru .teach {
+  flex-direction: row;
+  align-items: stretch;
+}
+.haru .teach .col {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.haru .teach .col.l {
+  flex: 1;
+  border-right: 2px solid var(--line);
+}
+.haru .teach .col.r {
+  flex: 2;
+  overflow: auto;
+}
+.haru .teach video {
+  width: 100%;
+  border-radius: 10px;
+  background: #000;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+.haru .teach input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  width: 100%;
+  min-height: 44px;
+  background: #fff;
+}
+.haru .panel {
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.haru .panel h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: bold;
+}
+.haru .bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 0.92rem;
+}
+.haru .bar .lbl {
+  width: 110px;
+  flex: none;
+}
+.haru .bar .track {
+  flex: 1;
+  height: 18px;
+  background: var(--paper2);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.haru .bar .fill {
+  height: 100%;
+  background: var(--ink);
+}
+.haru .bar .fill.warm {
+  background: var(--pencil);
+}
+.haru .bar .val {
+  width: 70px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.haru .flow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.haru .flow .node {
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.haru .flow .node b {
+  display: block;
+  font-size: 1.3rem;
+}
+.haru .flow .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.haru .flow .node.zero {
+  opacity: 0.35;
+  border-style: dashed;
+}
+.haru .teams {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.haru .teams th,
+.haru .teams td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  background: none;
+  cursor: default;
+  border-radius: 0;
+}
+.haru .teams td:hover {
+  outline: 0;
+}
+.haru .mini {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.7rem;
+}
+.haru .mini td {
+  width: 22px;
+  height: 16px;
+  padding: 0;
+  background: #e9dfc8;
+  cursor: default;
+}
+.haru .mini td.h {
+  background: var(--ribbon);
+}
+.haru .mini th {
+  font-size: 0.62rem;
+  padding: 2px;
+  cursor: default;
+}
+.haru .cmp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.haru .muted {
+  color: var(--ink2);
+  font-size: 0.88rem;
+  margin: 0;
+  line-height: 1.6;
+}
+
+@media (max-width: 860px) {
+  .haru .work,
+  .haru .intro,
+  .haru .teach {
+    flex-direction: column;
+  }
+  .haru .side {
+    border-left: 0;
+    border-top: 2px solid var(--line);
+  }
+  .haru .page + .page {
+    border-left: 0;
+    border-top: 2px solid var(--line);
+  }
+  .haru .teach .col.l {
+    border-right: 0;
+    border-bottom: 2px solid var(--line);
+  }
+  .haru .top .goal {
+    display: none;
+  }
+  .haru .talk {
+    padding-left: 20px;
+  }
+  .haru .talk .face {
+    display: none;
+  }
+  .haru .share {
+    flex-direction: column;
+  }
+}
+@media print {
+  .haru {
+    background: #fff;
+    padding: 0;
+  }
+  .haru .book {
+    box-shadow: none;
+  }
+  .haru .btn,
+  .haru .talk,
+  .haru .nbBtn,
+  .haru .toast,
+  .haru .share select {
+    display: none !important;
+  }
+}
