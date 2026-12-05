@@ -396,7 +396,6 @@
 .haru .card {
   background: #fffdf6;
   border: 1px solid var(--line);
-  border-left: 6px solid var(--ink2);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 0.92rem;
@@ -404,13 +403,14 @@
   animation: haru-pop 0.25s ease-out both;
 }
 .haru .card.ok {
-  border-left-color: var(--ok);
+  background: #eef6f0;
+  border-color: #a9cfb9;
 }
 .haru .card.bad {
-  border-left-color: var(--warn);
+  background: #fbefea;
+  border-color: #e3b5a8;
 }
 .haru .card.clue {
-  border-left-color: var(--pencil);
   background: #fff7dc;
 }
 .haru .card b {
@@ -530,7 +530,7 @@
 }
 .haru .sent.right {
   border-color: var(--ok);
-  box-shadow: inset 6px 0 0 var(--ok);
+  background: #eef6f0;
 }
 .haru .slot {
   display: inline-block;
