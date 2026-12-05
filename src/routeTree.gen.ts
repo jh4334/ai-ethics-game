@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiEthicsGameRouteImport } from './routes/ai-ethics-game'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AiEthicsGameRoute = AiEthicsGameRouteImport.update({
+  id: '/ai-ethics-game',
+  path: '/ai-ethics-game',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-ethics-game': typeof AiEthicsGameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-ethics-game': typeof AiEthicsGameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-ethics-game': typeof AiEthicsGameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/ai-ethics-game'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/ai-ethics-game'
+  id: '__root__' | '/' | '/ai-ethics-game'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiEthicsGameRoute: typeof AiEthicsGameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ai-ethics-game': {
+      id: '/ai-ethics-game'
+      path: '/ai-ethics-game'
+      fullPath: '/ai-ethics-game'
+      preLoaderRoute: typeof AiEthicsGameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiEthicsGameRoute: AiEthicsGameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
