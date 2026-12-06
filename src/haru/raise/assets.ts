@@ -1,4 +1,4 @@
-import type { DotForm, Face, MinseoFace } from "./story";
+import type { Face, MinseoFace } from "./story";
 
 /** 게임 그림 경로. 그림은 public/haru/ 에 있고, agy(Gemini 4 Neon)로 생성한 뒤 줄여서 넣었다. */
 const p = (name: string) => `/haru/${name}.jpg`;
@@ -39,14 +39,11 @@ export const ENDING_ART: Record<string, string> = {
   growing: p("end_growing"),
 };
 
-/** 배경을 지운 전신 그림(webp). 다 자란 모습은 표정이 하나뿐이다. */
+/** 배경을 지운 전신 그림(webp) */
 const cut = (name: string) => `/haru/${name}.webp`;
-export function bodySrc(form: DotForm, face: Face): string {
-  return form === "baby" || form === "child" ? cut(`body_${form}_${face}`) : cut(`body_${form}`);
-}
+export const bodySrc = (face: Face) => cut(`body_dot_${face}`);
 export const MINSEO: Record<MinseoFace, string> = {
   uneasy: cut("minseo_uneasy"),
   hurt: cut("minseo_hurt"),
   relieved: cut("minseo_relieved"),
 };
-export const actSrc = (id: string) => p(`act_${id}`);

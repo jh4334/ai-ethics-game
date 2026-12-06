@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { bodySrc, MINSEO, PORTRAIT } from "./assets";
-import type { Stats } from "./data";
 import { Pic } from "./Pic";
 import { sfx } from "./sound";
 import {
@@ -10,14 +9,13 @@ import {
   LOOKS_ALLOWED,
   optOpen,
   type ClueId,
-  type DotForm,
   type DuelNode,
   type Face,
   type Opt,
 } from "./story";
 
 /** 사건 현장에서 단서를 찾는다. 두 곳만 볼 수 있어, 무엇을 봤는지에 따라 할 수 있는 말이 달라진다. */
-export function Look({ form, onDone }: { form: DotForm; onDone: (clues: ClueId[]) => void }) {
+export function Look({ onDone }: { onDone: (clues: ClueId[]) => void }) {
   const [found, setFound] = useState<ClueId[]>([]);
   const last = CLUES.find((c) => c.id === found[found.length - 1]);
   const left = LOOKS_ALLOWED - found.length;
@@ -26,7 +24,7 @@ export function Look({ form, onDone }: { form: DotForm; onDone: (clues: ClueId[]
       <p className="lookgoal">
         {left > 0 ? `종이 울리기 전에 ${left}곳만 더 살펴볼 수 있어요` : "딩동댕! 종이 울렸어요"}
       </p>
-      <DotBody form={form} face="happy" className="looker" />
+      <DotBody face="happy" className="looker" />
       {CLUES.map((c) => {
         const on = found.includes(c.id);
         return (
@@ -64,20 +62,12 @@ export function Look({ form, onDone }: { form: DotForm; onDone: (clues: ClueId[]
   );
 }
 
-export function DotBody({
-  form,
-  face,
-  className = "",
-}: {
-  form: DotForm;
-  face: Face;
-  className?: string;
-}) {
+export function DotBody({ face, className = "" }: { face: Face; className?: string }) {
   return (
     <Pic
-      src={bodySrc(form, face)}
+      src={bodySrc(face)}
       alt="도트"
-      className={`dotbody form-${form} ${className}`}
+      className={`dotbody ${className}`}
       fallback={
         <Pic src={PORTRAIT[`dot-${face}`]} alt="도트" className={`dotbody round ${className}`} />
       }
@@ -91,16 +81,12 @@ export function Duel({
   start,
   heart: heart0,
   clues,
-  stats,
-  form,
   onDone,
 }: {
   nodes: Record<string, DuelNode>;
   start: string;
   heart: number;
   clues: readonly string[];
-  stats: Stats;
-  form: DotForm;
   onDone: (r: { opt: Opt; heart: number; path: string[] }) => void;
 }) {
   const [id, setId] = useState(start);
@@ -113,7 +99,7 @@ export function Duel({
   const pick = useCallback(
     (o: Opt) => {
       if (opt || !node) return;
-      if (!optOpen(o, clues, stats)) {
+      if (!optOpen(o, clues)) {
         sfx("lock");
         return;
       }
@@ -122,7 +108,7 @@ export function Duel({
       setPath((p) => [...p, `${node.id}:${o.id}`]);
       setStep("mine");
     },
-    [opt, node, clues, stats],
+    [opt, node, clues],
   );
   const go = useCallback(() => {
     if (!opt) return;
@@ -183,7 +169,6 @@ export function Duel({
         </div>
       )}
       <DotBody
-        form={form}
         face={reacted < 0 ? "worried" : node.dot}
         className={`actor left ${line.who === "dot" ? "talking" : ""}`}
       />
@@ -197,7 +182,7 @@ export function Duel({
       {step === "line" && (
         <div className="words" key={id}>
           {node.opts.map((o, i) => {
-            const open = optOpen(o, clues, stats);
+            const open = optOpen(o, clues);
             return (
               <button
                 key={o.id}

@@ -6,7 +6,7 @@ import { addStats, choose, type GameState } from "./engine";
  * 지금은 1주차와 2주차 첫 방문에만 쓴다.
  */
 export type ClueId = "list" | "sketch" | "board";
-export type Face = "happy" | "tired" | "worried";
+export type Face = "happy" | "worried";
 export type MinseoFace = "uneasy" | "hurt" | "relieved";
 
 export type Opt = {
@@ -17,7 +17,6 @@ export type Opt = {
   reply: { who: "dot" | "minseo"; say: string };
   to: string | null; // 다음 장면. null이면 끝
   clue?: ClueId; // 이 단서를 찾았을 때만 열린다
-  orPrivacy?: number; // 단서가 없어도 비밀지킴이 이만큼이면 열린다
   choice?: Choice["id"]; // 주차 선택(a·b·c)으로 기록되는 마지막 결정
   delta?: Partial<Stats>;
   flag?: string;
@@ -201,7 +200,6 @@ export const WEEK1: Record<string, DuelNode> = {
         say: "이름은 가리고, 물건 표식만 붙이자.",
         heart: 10,
         clue: "sketch",
-        orPrivacy: 30,
         choice: "a",
         reply: { who: "dot", say: "✎17, 우산, 털모자… 이름이 하나도 없어도 되네!" },
         to: null,
@@ -336,10 +334,8 @@ export const VISITS: Record<VisitId, { title: string; node: DuelNode }> = {
 
 export const clampHeart = (n: number) => Math.max(0, Math.min(100, n));
 
-export function optOpen(o: Opt, clues: readonly string[], stats: Stats): boolean {
-  if (!o.clue) return true;
-  if (clues.includes(o.clue)) return true;
-  return o.orPrivacy !== undefined && stats.privacy >= o.orPrivacy;
+export function optOpen(o: Opt, clues: readonly string[]): boolean {
+  return !o.clue || clues.includes(o.clue);
 }
 
 /** 1주차 대면을 끝내고 게임 상태에 남긴다. 고른 말의 길(path)은 흐름도에 쓴다. */
@@ -350,7 +346,7 @@ export function finishWeek1(
   path: string[],
   clues: ClueId[],
 ): GameState {
-  const next = choose(state, choice, true);
+  const next = choose(state, choice);
   return { ...next, duel: { heart, path, clues } };
 }
 
@@ -368,28 +364,6 @@ export function finishVisit(state: GameState, id: VisitId, opt: Opt): GameState 
     flags: opt.flag ? [...state.flags, opt.flag] : state.flags,
     visit: { id, opt: opt.id },
   };
-}
-
-/** 도트의 겉모습. 1주차 아기 → 2주차 어린이 → 5주차부터 가장 많이 자란 능력치의 모습 */
-export type DotForm = "baby" | "child" | "scholar" | "judge" | "keeper" | "lantern";
-export const FORM_NAME: Record<DotForm, string> = {
-  baby: "아기 도트",
-  child: "어린이 도트",
-  scholar: "책벌레 도트",
-  judge: "저울지기 도트",
-  keeper: "비밀지기 도트",
-  lantern: "등불 도트",
-};
-export function dotForm(week: number, s: Stats): DotForm {
-  if (week <= 1) return "baby";
-  if (week <= 4) return "child";
-  const rank: [DotForm, number][] = [
-    ["lantern", Math.max(s.honest, s.trust)],
-    ["judge", s.fair],
-    ["keeper", s.privacy],
-    ["scholar", s.smart],
-  ];
-  return rank.reduce((best, x) => (x[1] > best[1] ? x : best))[0];
 }
 
 /** 이 기기에서 지나가 본 길. 흐름도에서 다른 길의 이름을 보여 주는 데만 쓴다. */

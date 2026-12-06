@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { START } from "@/haru/raise/data";
 import { newGame } from "@/haru/raise/engine";
 import {
   clampHeart,
-  dotForm,
   finishVisit,
   finishWeek1,
   HEART_START,
@@ -25,7 +23,7 @@ function walk(
 ): { heart: number; path: string[]; last: Opt }[] {
   const node = WEEK1[id]!;
   return node.opts
-    .filter((o) => optOpen(o, clues, START))
+    .filter((o) => optOpen(o, clues))
     .flatMap((o) => {
       const h = clampHeart(heart + o.heart);
       const p = [...path, `${id}:${o.id}`];
@@ -58,7 +56,7 @@ describe("1주차 대면", () => {
     expect(visitFor("b", 100)).toBe("rumor");
   });
 
-  it("단서로 연 선택은 능력치가 모자라도 기록된다", () => {
+  it("대면의 마지막 결정이 1주차 선택으로 기록된다", () => {
     const g = finishWeek1(newGame(), "a", 80, ["first:stop"], ["sketch"]);
     expect(g.week).toBe(2);
     expect(g.choices).toEqual(["a"]);
@@ -71,16 +69,5 @@ describe("1주차 대면", () => {
     expect(v.stats.fair).toBe(g.stats.fair + 8);
     expect(pendingVisit(v)).toBeNull();
     expect(pendingVisit({ ...newGame(), week: 2, choices: ["a"] })).toBeNull();
-  });
-});
-
-describe("도트의 성장", () => {
-  it("아기 → 어린이 → 가르친 내용에 따른 모습으로 바뀐다", () => {
-    expect(dotForm(1, START)).toBe("baby");
-    expect(dotForm(2, START)).toBe("child");
-    expect(dotForm(5, { ...START, smart: 90 })).toBe("scholar");
-    expect(dotForm(5, { ...START, fair: 90 })).toBe("judge");
-    expect(dotForm(6, { ...START, privacy: 90 })).toBe("keeper");
-    expect(dotForm(6, { ...START, honest: 90 })).toBe("lantern");
   });
 });

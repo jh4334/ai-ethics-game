@@ -743,7 +743,7 @@ function HaruChapter1() {
                 처음부터 다시
               </button>
               <Link to="/haru" className="btn ghost">
-                도트 키우기로
+                하루 이야기로
               </Link>
             </div>
           </section>

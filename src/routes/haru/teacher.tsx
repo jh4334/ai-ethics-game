@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { HARU_HEAD_LINKS } from "@/haru/head";
 import { decodeRaise, type RaiseResult } from "@/haru/raise/code";
-import { AI_ENDINGS, HARU_ENDINGS, STATS, WEEKS } from "@/haru/raise/data";
+import { AI_ENDINGS, HARU_ENDINGS, WEEKS } from "@/haru/raise/data";
 import { SAMPLE_RESULTS } from "@/haru/raise/sample";
 
 export const Route = createFileRoute("/haru/teacher")({
@@ -23,10 +23,10 @@ const DEFAULT_SESSION = "기본 수업";
 type Store = { current: string; sessions: Record<string, RaiseResult[]> };
 
 const QUESTIONS = [
-  "같은 도트로 시작했는데 왜 반마다, 짝마다 전혀 다른 AI가 되었을까?",
-  "'인터넷에서 아무거나 긁어오기'를 고른 짝과 고르지 않은 짝의 도트는 무엇이 달랐니?",
-  "잠겨서 고를 수 없었던 선택지가 있었니? 그 선택지를 열려면 도트에게 무엇을 가르쳐야 했을까?",
-  "5주차에 하루의 이름을 지운 게 도트였다는 걸 알았을 때, 책임은 누구에게 있을까? 도트, 도트를 키운 우리, 도트를 쓴 학교?",
+  "같은 도트와 시작했는데 왜 짝마다 전혀 다른 이야기가 되었을까? 처음 갈라진 순간은 언제였니?",
+  "1주차에 먼저 살펴본 두 곳은 어디였니? 다른 곳을 봤다면 할 수 있는 말이 어떻게 달라졌을까?",
+  "같은 선택을 했지만 이유가 달랐던 짝이 있니?",
+  "5주차에 하루의 이름을 지운 게 도트였다는 걸 알았을 때, 책임은 누구에게 있을까? 도트, 도트에게 맡긴 우리, 도트를 쓴 학교?",
 ];
 
 function load(): Store {
@@ -89,7 +89,7 @@ function TeacherBoard() {
   const accept = useCallback((code: string) => {
     const r = decodeRaise(code);
     if (!r) {
-      setMsg("이 QR은 「도트 키우기」 결과가 아니에요.");
+      setMsg("이 QR은 「하루와 사라진 이름」 결과가 아니에요.");
       return false;
     }
     setDemo(false); // 실제 결과가 들어오면 예시 화면을 닫는다
@@ -184,11 +184,8 @@ function TeacherBoard() {
       weeks: WEEKS.map((w, i) =>
         w.choices.map((c) => ({ c, k: count((r) => r.choices[i] === c.id) })),
       ),
-      avg: STATS.map((s) =>
-        n ? Math.round(results.reduce((t, r) => t + r.stats[s.k], 0) / n) : 0,
-      ),
     };
-  }, [results, n]);
+  }, [results]);
 
   const Bar = ({
     label,
@@ -227,7 +224,7 @@ function TeacherBoard() {
       <main className="book">
         <header className="top">
           <span className="chip">선생님</span>
-          <h1>도트 키우기 · 우리 반 결과 모으기</h1>
+          <h1>하루와 사라진 이름 · 우리 반 결과 모으기</h1>
           <span className="goal">
             {demo ? "예시 데이터를 보는 중" : `${store.current} · ${n}짝 모임`}
           </span>
@@ -421,19 +418,6 @@ function TeacherBoard() {
             </div>
 
             <div className="panel">
-              <h3>도트 능력치 평균</h3>
-              {STATS.map((s, i) => (
-                <Bar
-                  key={s.k}
-                  label={`${s.icon} ${s.label}`}
-                  k={stats.avg[i] ?? 0}
-                  total={100}
-                  color={s.color}
-                />
-              ))}
-            </div>
-
-            <div className="panel">
               <h3>두 짝의 도트 나란히 보기</h3>
               <div className="btnrow" style={{ alignItems: "center" }}>
                 {[0, 1].map((side) => (
@@ -468,15 +452,6 @@ function TeacherBoard() {
                       <p style={{ margin: "0 0 6px", fontWeight: "bold" }}>
                         {r.team}번 짝 · {AI_ENDINGS.find((e) => e.id === r.ai)?.title}
                       </p>
-                      {STATS.map((s) => (
-                        <Bar
-                          key={s.k}
-                          label={s.label}
-                          k={r.stats[s.k]}
-                          total={100}
-                          color={s.color}
-                        />
-                      ))}
                       <ol
                         className="muted"
                         style={{ margin: "6px 0 0", paddingLeft: 20, listStyle: "decimal" }}

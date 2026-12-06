@@ -3,42 +3,19 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { HARU_HEAD_LINKS } from "@/haru/head";
-import { actSrc, BG, CG, ENDING_ART, PORTRAIT } from "@/haru/raise/assets";
+import { BG, CG, ENDING_ART, PORTRAIT } from "@/haru/raise/assets";
 import { encodeRaise } from "@/haru/raise/code";
-import {
-  ACTIVITIES,
-  AI_ENDINGS,
-  HARU_ENDINGS,
-  PICKS_PER_WEEK,
-  STATS,
-  WEEKS,
-  type Choice,
-  type Stats,
-} from "@/haru/raise/data";
-import { Dot } from "@/haru/raise/Dot";
+import { AI_ENDINGS, HARU_ENDINGS, WEEKS, type Choice } from "@/haru/raise/data";
 import { DotBody, Duel, Look } from "@/haru/raise/Duel";
-import {
-  addStats,
-  aiEnding,
-  choose,
-  haruEnding,
-  isLocked,
-  mood,
-  newGame,
-  runWeek,
-  type ActivityLog,
-  type GameState,
-} from "@/haru/raise/engine";
+import { aiEnding, choose, haruEnding, newGame, type GameState } from "@/haru/raise/engine";
 import { Flow } from "@/haru/raise/Flow";
 import { addToGallery, loadGallery, type Gallery } from "@/haru/raise/gallery";
 import { Pic } from "@/haru/raise/Pic";
 import { bgm, isMuted, setMuted, sfx, unlock } from "@/haru/raise/sound";
 import {
   addSeen,
-  dotForm,
   finishVisit,
   finishWeek1,
-  FORM_NAME,
   HEART_START,
   pendingVisit,
   VISITS,
@@ -50,44 +27,24 @@ import {
 
 export const Route = createFileRoute("/haru/")({
   head: () => ({
-    meta: [{ title: "하루와 사라진 이름 · 도트 키우기" }],
+    meta: [{ title: "하루와 사라진 이름" }],
     links: HARU_HEAD_LINKS,
   }),
   component: RaiseDot,
 });
 
-type Scene =
-  | "title"
-  | "brief"
-  | "schedule"
-  | "result"
-  | "event"
-  | "look"
-  | "duel"
-  | "flow"
-  | "grow"
-  | "visit"
-  | "ending";
+type Scene = "title" | "prologue" | "event" | "look" | "duel" | "flow" | "visit" | "ending";
 type Line = [who: string, say: string];
 
-const SAVE = "haru-raise-v1";
+const SAVE = "haru-story-v1";
 const TIMER_KEY = "haru-timer";
-const DAYS = ["월", "수", "금"];
 
 const PROLOGUE: Line[] = [
   ["", "새 학기 첫날, 학교에 AI 도우미 '도트'가 도착했다."],
-  ["담당 선생님", "도트는 아직 아무것도 몰라. 6주 동안 네가 도트의 첫 선생님이 되어 줄래?"],
-  ["도트", "안녕! 난 도트야. 지워진 문장 끝에 남는 점처럼 작지만… 뭐든 배울 수 있어."],
+  ["담당 선생님", "도트는 아직 아무것도 몰라. 도트가 갈림길에 설 때마다 네가 곁에서 정해 줄래?"],
+  ["도트", "안녕! 난 도트야. 네가 하는 말을 보고 배울게."],
   ["", "그런데 그날 밤 00:17. 출석부에서 '하루'라는 아이의 이름이 사라졌다."],
-  ["도트", "하루…? 나도 잘 모르겠어. 우리 같이 알아내자. 대신 나를 잘 가르쳐 줘."],
-];
-
-const GROWTH: { k: keyof Stats; t: number; label: string }[] = [
-  { k: "smart", t: 50, label: "👓 안경" },
-  { k: "fair", t: 45, label: "⚖️ 저울 배지" },
-  { k: "privacy", t: 45, label: "🔒 자물쇠 목도리" },
-  { k: "honest", t: 45, label: "💡 솔직한 불빛" },
-  { k: "trust", t: 45, label: "✨ 친구 반딧불" },
+  ["도트", "하루…? 나도 잘 모르겠어. 우리 같이 찾아보자. 네 한마디 한마디를 기억할게."],
 ];
 
 function load(): GameState | null {
@@ -103,14 +60,10 @@ function RaiseDot() {
   const [game, setGame] = useState<GameState>(newGame);
   const [scene, setScene] = useState<Scene>("title");
   const [saved, setSaved] = useState<GameState | null>(null);
-  const [picks, setPicks] = useState<string[]>([]);
-  const [log, setLog] = useState<ActivityLog[]>([]);
-  const [shown, setShown] = useState(0);
   const [evIdx, setEvIdx] = useState(0);
   const [evPhase, setEvPhase] = useState<"card" | "talk" | "choose">("card");
   const [picked, setPicked] = useState<Choice | null>(null);
   const [autoPicked, setAutoPicked] = useState(false);
-  const [lastDelta, setLastDelta] = useState<Partial<Stats>>({});
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const [team, setTeam] = useState<number | null>(null); // 짝 번호를 고르기 전에는 QR을 만들지 않는다
@@ -123,7 +76,6 @@ function RaiseDot() {
   const [newEnding, setNewEnding] = useState(false);
   const [clues, setClues] = useState<ClueId[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
-  const [petLine, setPetLine] = useState(0);
 
   // 대사
   const [lines, setLines] = useState<Line[]>([]);
@@ -185,9 +137,7 @@ function RaiseDot() {
   const week = WEEKS[game.week - 1];
   const ev = WEEKS[evIdx];
   const done = game.week > WEEKS.length;
-  const m = mood(game.stats, game.energy);
-  const face = m === "calm" ? "happy" : m;
-  const form = dotForm(scene === "flow" ? 1 : game.week, game.stats);
+  const face = game.stats.trust < 35 ? "worried" : "happy";
   const visit = pendingVisit(game);
 
   // ---------- 흐름 ----------
@@ -197,8 +147,8 @@ function RaiseDot() {
     const g = newGame();
     setGame(g);
     persist(g);
-    setScene("brief");
-    talk(PROLOGUE);
+    setScene("prologue");
+    talk(PROLOGUE, () => toEvent(g));
   };
   const resume = () => {
     if (!saved) return;
@@ -211,49 +161,13 @@ function RaiseDot() {
 
   /** 한 주를 시작한다. 지난 선택 때문에 찾아온 사람이 있으면 먼저 만난다. */
   const enterWeek = (g: GameState) => {
-    setPetLine(0);
-    setScene(pendingVisit(g) ? "visit" : "brief");
+    if (pendingVisit(g)) setScene("visit");
+    else toEvent(g);
   };
-
-  const addPick = (id: string) => {
-    if (picks.length >= PICKS_PER_WEEK) return;
-    sfx("click");
-    setPicks((p) => [...p, id]);
-  };
-  const removePick = (i: number) => setPicks((p) => p.filter((_, j) => j !== i));
-  const plannedEnergy = picks.reduce(
-    (e, id) => Math.max(0, Math.min(100, e + (ACTIVITIES.find((a) => a.id === id)?.energy ?? 0))),
-    game.energy,
-  );
-
-  const spendWeek = () => {
-    const r = runWeek(game, picks);
-    setLog(r.log);
-    setShown(0);
-    setGame(r.state);
-    setScene("result");
-  };
-  // 일정 실행 연출: 활동마다 '하는 중'(짝수)과 '결과'(홀수) 두 박자로 보여 준다
-  const steps = log.length * 2;
-  useEffect(() => {
-    if (scene !== "result" || shown >= steps - 1) return;
-    const t = window.setTimeout(
-      () => {
-        const l = log[Math.floor(shown / 2)];
-        if (l && shown % 2 === 0)
-          sfx(l.outcome === "great" ? "great" : l.outcome === "tired" ? "fail" : "up");
-        setShown((s) => s + 1);
-      },
-      shown % 2 === 0 ? 1300 : 1500,
-    );
-    return () => window.clearTimeout(t);
-  }, [scene, shown, steps, log]);
-
-  const toEvent = () => {
-    if (!week) return;
+  const toEvent = (g: GameState) => {
     setPicked(null);
     setAutoPicked(false);
-    setEvIdx(game.week - 1);
+    setEvIdx(g.week - 1);
     setEvPhase("card");
     setScene("event");
     sfx("event");
@@ -287,24 +201,17 @@ function RaiseDot() {
   const applyChoice = (c: Choice, auto = false) => {
     let g = choose(game, c.id);
     if (auto) g = { ...g, flags: [...g.flags, `auto${evIdx + 1}`] };
-    setLastDelta(c.delta);
     setPicked(c);
     setAutoPicked(auto);
     setGame(g);
     persist(g);
     setTimeLeft(0);
     bgm("calm");
-    const up = Object.values(c.delta).reduce((s, v) => s + (v ?? 0), 0);
-    sfx(auto ? "fail" : up >= 0 ? "choose" : "down");
+    sfx(auto ? "fail" : "choose");
     if (c.memory) window.setTimeout(() => showToast(`📌 ${c.memory}`), 400);
   };
   const pickChoice = (c: Choice) => {
-    if (picked) return;
-    if (isLocked(c, game.stats)) {
-      sfx("lock");
-      return;
-    }
-    applyChoice(c);
+    if (!picked) applyChoice(c);
   };
 
   // 디트로이트식 제한 시간
@@ -338,26 +245,13 @@ function RaiseDot() {
     const g = finishVisit(game, visit, opt);
     setGame(g);
     persist(g);
-    setScene("brief");
-    const d = STATS.filter((s) => opt.delta?.[s.k]).map((s) => {
-      const v = opt.delta?.[s.k] ?? 0;
-      return `${s.label} ${v > 0 ? "+" : ""}${v}`;
-    });
-    if (d.length) showToast(d.join(" · "));
+    toEvent(g);
   };
 
   const nextWeek = () => {
-    setPicks([]);
     setPicked(null);
-    setLastDelta({});
     if (game.week > WEEKS.length) {
       toEnding();
-      return;
-    }
-    // 겉모습이 바뀌는 주에는 성장 장면을 먼저 보여 준다
-    if (dotForm(game.week, game.stats) !== dotForm(game.week - 1, game.stats)) {
-      sfx("great");
-      setScene("grow");
       return;
     }
     enterWeek(game);
@@ -397,66 +291,6 @@ function RaiseDot() {
 
   const cur = lines[idx];
 
-  // ---------- 그리기 도구 ----------
-  const DotPortrait = ({
-    md = m,
-    size = 260,
-    cls = "",
-  }: {
-    md?: typeof m;
-    size?: number;
-    cls?: string;
-  }) => (
-    <Pic
-      src={PORTRAIT[`dot-${md}`]}
-      alt={`도트`}
-      className={`dotimg ${cls}`}
-      fallback={<Dot stats={game.stats} mood={md} size={size} />}
-    />
-  );
-  const StatPanel = ({
-    delta,
-    stats = game.stats,
-    noEnergy = false,
-  }: {
-    delta?: Partial<Stats>;
-    stats?: Stats;
-    noEnergy?: boolean;
-  }) => (
-    <div className="stats">
-      {STATS.map((s) => {
-        const d = delta?.[s.k] ?? 0;
-        return (
-          <div key={s.k} className="stat" title={s.hint}>
-            <span className="slbl">
-              {s.icon} {s.label}
-            </span>
-            <span className="strack">
-              <span className="sfill" style={{ width: `${stats[s.k]}%`, background: s.color }} />
-            </span>
-            <span className="sval" data-testid={`stat-${s.k}`}>
-              {stats[s.k]}
-              {d !== 0 && (
-                <em className={d > 0 ? "up" : "down"}>
-                  {d > 0 ? `+${Math.round(d)}` : Math.round(d)}
-                </em>
-              )}
-            </span>
-          </div>
-        );
-      })}
-      {!noEnergy && (
-        <div className="stat energy">
-          <span className="slbl">🔋 기운</span>
-          <span className="strack">
-            <span className="sfill" style={{ width: `${game.energy}%` }} />
-          </span>
-          <span className="sval">{game.energy}</span>
-        </div>
-      )}
-    </div>
-  );
-
   const bg =
     scene === "title"
       ? BG.title
@@ -476,23 +310,11 @@ function RaiseDot() {
         : scene === "visit" && visit
           ? VISITS[visit].title
           : "???";
-  // 일정 연출에서 지금까지 끝난 활동만 더한 능력치
-  const beat = Math.floor(shown / 2);
-  const doing = log[beat];
-  const revealed = shown % 2 === 1;
-  const liveStats = log
-    .slice(0, beat + (revealed ? 1 : 0))
-    .reduce(
-      (st, l) => addStats(st, l.delta),
-      game.history[game.history.length - 1]?.before ?? game.stats,
-    );
   const firstChoice = WEEKS[0]?.choices.find((c) => c.id === game.choices[0]);
-  const briefSay = briefLine(game.stats, game.energy, game.week);
-  const pets = ["헤헤, 간지러워!", "나 조금 자란 것 같지 않아?", briefSay];
 
   const speaker = cur?.[0] ?? "";
   const speakerName = speaker.startsWith("하루") ? "하루" : speaker === "" ? "이야기" : speaker;
-  const speakerPic = speaker === "도트" ? PORTRAIT[`dot-${m}`] : PORTRAIT[speaker];
+  const speakerPic = speaker === "도트" ? PORTRAIT[`dot-${face}`] : PORTRAIT[speaker];
 
   return (
     <div className="haru">
@@ -500,7 +322,7 @@ function RaiseDot() {
         <div className="vnshade" />
         <header className="top hud">
           <span className="chip">
-            {scene === "title" ? "AI 키우기" : scene === "ending" ? "결말" : `${hudWeek}주차`}
+            {scene === "title" ? "선택 이야기" : scene === "ending" ? "결말" : `${hudWeek}주차`}
           </span>
           <h1>하루와 사라진 이름</h1>
           <span className="goal">
@@ -525,16 +347,15 @@ function RaiseDot() {
         {scene === "title" && (
           <section className="scene center titlescreen">
             <div className="bob">
-              <DotBody form="baby" face="happy" className="titledot" />
+              <DotBody face="happy" className="titledot" />
             </div>
             <p className="logo">하루와 사라진 이름</p>
             <p className="tag">
-              AI 도우미 도트를 6주 동안 키워 주세요. 무엇을 가르치느냐에 따라 도트도, 하루의 운명도
-              달라집니다.
+              네 한마디에 AI 도우미 도트와 사라진 아이 하루의 이야기가 갈라집니다.
             </p>
             <div className="btnrow">
               <button className="btn" onClick={start} data-testid="start">
-                처음부터 키우기
+                이야기 시작
               </button>
               {saved && (
                 <button className="btn ghost light" onClick={resume}>
@@ -566,196 +387,9 @@ function RaiseDot() {
           </section>
         )}
 
-        {/* ---------- 도트의 방 ---------- */}
-        {scene === "brief" && week && (
-          <section className="scene fullscene room">
-            <div className="calendar">
-              <b>{game.week}</b>
-              <span>주차 / 6주</span>
-            </div>
-            <div className="ministats paper">
-              <StatPanel />
-            </div>
-            <button
-              className="petdot"
-              onClick={() => {
-                sfx("up");
-                setPetLine((n) => n + 1);
-              }}
-              aria-label="도트 쓰다듬기"
-            >
-              <span className="dotsay" key={petLine}>
-                {petLine === 0 ? briefSay : pets[(petLine - 1) % pets.length]}
-              </span>
-              <DotBody form={form} face={face} className="breathe" />
-              <span className="formname">{FORM_NAME[form]}</span>
-            </button>
-            <div className="roommenu">
-              <div className="badges">
-                {GROWTH.filter((g) => game.stats[g.k] >= g.t).map((g) => (
-                  <span key={g.k} className="badge on">
-                    {g.label}
-                  </span>
-                ))}
-              </div>
-              <button
-                className="btn bigbtn"
-                onClick={() => {
-                  sfx("click");
-                  setScene("schedule");
-                }}
-                data-testid="to-schedule"
-              >
-                📅 이번 주 일정 짜기
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* ---------- 일정 짜기 ---------- */}
-        {scene === "schedule" && week && (
-          <section className="scene fullscene plan">
-            <div className="planner paper">
-              <h2 className="wk">이번 주에 도트와 무엇을 할까?</h2>
-              <div className="acts pics">
-                {ACTIVITIES.map((a) => {
-                  const count = picks.filter((x) => x === a.id).length;
-                  return (
-                    <button
-                      key={a.id}
-                      className={`act ${count ? "on" : ""} ${a.id === "scrape" ? "risky" : ""}`}
-                      onClick={() => addPick(a.id)}
-                      disabled={picks.length >= PICKS_PER_WEEK}
-                      title={a.desc}
-                      data-act={a.id}
-                    >
-                      {count > 0 && <span className="ord">×{count}</span>}
-                      <Pic
-                        src={actSrc(a.id)}
-                        alt=""
-                        className="actpic"
-                        fallback={<span className="actpic noart">{a.icon}</span>}
-                      />
-                      <b>{a.title}</b>
-                      <span className="ag">
-                        {STATS.filter((s) => a.gain[s.k]).map((s) => (
-                          <i key={s.k} className={(a.gain[s.k] ?? 0) > 0 ? "up" : "down"}>
-                            {s.label} {(a.gain[s.k] ?? 0) > 0 ? "+" : ""}
-                            {a.gain[s.k]}
-                          </i>
-                        ))}
-                        <i className={a.energy > 0 ? "up" : "down"}>
-                          기운 {a.energy > 0 ? "+" : ""}
-                          {a.energy}
-                        </i>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="planfoot">
-                <div className="slots" aria-label="이번 주 일정">
-                  {DAYS.map((day, i) => {
-                    const a = ACTIVITIES.find((x) => x.id === picks[i]);
-                    return a ? (
-                      <button
-                        key={i}
-                        className="slotchip on"
-                        onClick={() => removePick(i)}
-                        title="빼기"
-                      >
-                        {day} · {a.icon} {a.title} ✕
-                      </button>
-                    ) : (
-                      <span key={i} className="slotchip">
-                        {day} · 비어 있음
-                      </span>
-                    );
-                  })}
-                </div>
-                <span className={`energyleft ${plannedEnergy < 20 ? "low" : ""}`}>
-                  🔋 {game.energy} → {plannedEnergy}
-                  {plannedEnergy < 20 ? " 너무 지쳐요!" : ""}
-                </span>
-                <button
-                  className="btn"
-                  disabled={picks.length !== PICKS_PER_WEEK}
-                  onClick={spendWeek}
-                  data-testid="spend"
-                >
-                  일주일 보내기 ▶
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ---------- 일정 실행 장면 ---------- */}
-        {scene === "result" && week && doing && (
-          <section className="scene fullscene doing">
-            <div className="frame" key={beat}>
-              <Pic
-                src={actSrc(doing.outcome === "tired" ? "tired" : doing.activity.id)}
-                alt={doing.activity.title}
-                className={`framepic ${revealed ? "" : "working"}`}
-                fallback={<span className="framepic noart">{doing.activity.icon}</span>}
-              />
-              <span className="framelabel">
-                {DAYS[beat]}요일 · {doing.activity.title}
-              </span>
-              {revealed && (
-                <span className={`stamp ${doing.outcome}`}>
-                  {doing.outcome === "great"
-                    ? "대성공!"
-                    : doing.outcome === "tired"
-                      ? "꾸벅…"
-                      : "잘했어!"}
-                </span>
-              )}
-            </div>
-            <div className="doingside">
-              <div className="paper pad">
-                <StatPanel
-                  stats={liveStats}
-                  {...(revealed ? { delta: doing.delta } : {})}
-                  noEnergy
-                />
-              </div>
-              <p className="doingtext paper" role="status">
-                {!revealed
-                  ? "도트가 열심히 하는 중…"
-                  : doing.outcome === "tired"
-                    ? "도트가 너무 지쳐서 반쯤 졸았다."
-                    : doing.activity.result}
-              </p>
-              <div className="track" aria-hidden="true">
-                {log.map((l, i) => {
-                  const ok = i < beat || (i === beat && revealed);
-                  const mark = l.outcome === "great" ? "◎" : l.outcome === "tired" ? "✕" : "○";
-                  return (
-                    <span key={i} className={ok ? l.outcome : i === beat ? "now" : ""}>
-                      {ok ? mark : DAYS[i]}
-                    </span>
-                  );
-                })}
-              </div>
-              {shown >= steps - 1 ? (
-                <button className="btn danger" onClick={toEvent} data-testid="to-event">
-                  ⚡ 사건 발생!
-                </button>
-              ) : (
-                <button className="btn ghost light" onClick={() => setShown(steps - 1)}>
-                  건너뛰기 ▸▸
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-
         {/* ---------- 1주차: 단서 찾기 → 대면 → 흐름도 ---------- */}
         {scene === "look" && (
           <Look
-            form={form}
             onDone={(c) => {
               setClues(c);
               setScene("duel");
@@ -763,15 +397,7 @@ function RaiseDot() {
           />
         )}
         {scene === "duel" && (
-          <Duel
-            nodes={WEEK1}
-            start="first"
-            heart={HEART_START}
-            clues={clues}
-            stats={game.stats}
-            form={form}
-            onDone={endDuel}
-          />
+          <Duel nodes={WEEK1} start="first" heart={HEART_START} clues={clues} onDone={endDuel} />
         )}
         {scene === "flow" && game.duel && firstChoice && (
           <section className="scene fullscene flowscene">
@@ -793,21 +419,6 @@ function RaiseDot() {
           </section>
         )}
 
-        {/* ---------- 성장 ---------- */}
-        {scene === "grow" && (
-          <section className="scene fullscene grow">
-            <div className="growstage">
-              <span className="rays" />
-              <DotBody form={dotForm(game.week - 1, game.stats)} face="happy" className="growold" />
-              <DotBody form={form} face="happy" className="grownew" />
-            </div>
-            <p className="growtext">도트가 자랐다! 「{FORM_NAME[form]}」</p>
-            <button className="btn" onClick={() => enterWeek(game)} data-testid="grown">
-              {game.week}주차 시작 ▶
-            </button>
-          </section>
-        )}
-
         {/* ---------- 지난 선택 때문에 찾아온 일 ---------- */}
         {scene === "visit" && visit && (
           <Duel
@@ -815,8 +426,6 @@ function RaiseDot() {
             start={visit}
             heart={game.duel?.heart ?? HEART_START}
             clues={[]}
-            stats={game.stats}
-            form={form}
             onDone={endVisit}
           />
         )}
@@ -845,22 +454,16 @@ function RaiseDot() {
                 )}
                 <div className="choices">
                   {ev.choices.map((c) => {
-                    const locked = isLocked(c, game.stats);
                     const mine = picked?.id === c.id;
                     return (
                       <button
                         key={c.id}
-                        className={`choice ${locked ? "locked" : ""} ${mine ? "mine" : ""} ${picked && !mine ? "dim" : ""}`}
+                        className={`choice ${mine ? "mine" : ""} ${picked && !mine ? "dim" : ""}`}
                         disabled={!!picked}
-                        aria-disabled={locked}
                         onClick={() => pickChoice(c)}
                         data-choice={c.id}
                       >
-                        <b>
-                          {locked ? "🔒 " : ""}
-                          {c.text}
-                        </b>
-                        {locked && <span className="lockhint">{c.lockedHint}</span>}
+                        <b>{c.text}</b>
                       </button>
                     );
                   })}
@@ -872,14 +475,6 @@ function RaiseDot() {
                       <b>지킨 것</b> — {picked.keep}
                       <br />
                       <b>치른 것</b> — {picked.cost}
-                      <div className="deltas">
-                        {STATS.filter((s) => lastDelta[s.k]).map((s) => (
-                          <i key={s.k} className={(lastDelta[s.k] ?? 0) > 0 ? "up" : "down"}>
-                            {s.icon} {s.label} {(lastDelta[s.k] ?? 0) > 0 ? "+" : ""}
-                            {lastDelta[s.k]}
-                          </i>
-                        ))}
-                      </div>
                     </div>
                     <button className="btn" onClick={nextWeek} data-testid="next-week">
                       {game.week > WEEKS.length ? "결말 보기" : "다음 주로 ▶"}
@@ -897,12 +492,7 @@ function RaiseDot() {
             <p className="evtag">6주 뒤 {newEnding && <b className="newbadge">새 엔딩!</b>}</p>
             <div className="endings">
               <div className="endcard">
-                <Pic
-                  src={ENDING_ART[ai.id]}
-                  alt={ai.title}
-                  className="endart"
-                  fallback={<Dot stats={game.stats} mood={mood(game.stats, 60)} size={170} />}
-                />
+                <Pic src={ENDING_ART[ai.id]} alt={ai.title} className="endart" />
                 <p className="etitle" data-testid="ai-ending">
                   {ai.emoji} 도트는 「{ai.title}」{iga(ai.title)} 되었다
                 </p>
@@ -918,7 +508,6 @@ function RaiseDot() {
                   🎨 {haru.title}
                 </p>
                 <p>{haru.text}</p>
-                <StatPanel />
               </div>
             </div>
 
@@ -969,8 +558,8 @@ function RaiseDot() {
                   </select>
                 </label>
                 <p className="muted" style={{ marginTop: 8 }}>
-                  선생님이 이 QR을 찍으면 반 친구들이 어떤 도트를 키웠는지 한 화면에 모여요.
-                  이름이나 개인정보는 들어가지 않아요.
+                  선생님이 이 QR을 찍으면 반 친구들이 어떤 길을 골랐는지 한 화면에 모여요. 이름이나
+                  개인정보는 들어가지 않아요.
                 </p>
                 <code data-testid="code">{code}</code>
               </div>
@@ -983,7 +572,7 @@ function RaiseDot() {
                 기록 인쇄
               </button>
               <button className="btn ghost light" onClick={start}>
-                다시 키워 보기
+                다른 길로 다시 하기
               </button>
             </div>
           </section>
@@ -1036,7 +625,7 @@ function RaiseDot() {
                   </span>
                 ))}
               </div>
-              <p className="muted">다른 걸 가르치거나 다른 선택을 하면 새 엔딩을 만날 수 있어요.</p>
+              <p className="muted">다른 말을 고르면 새 엔딩을 만날 수 있어요.</p>
             </div>
           </div>
         )}
@@ -1065,15 +654,4 @@ function RaiseDot() {
 function iga(word: string) {
   const c = word.charCodeAt(word.length - 1) - 0xac00;
   return c >= 0 && c <= 11171 && c % 28 ? "이" : "가";
-}
-
-function briefLine(s: Stats, energy: number, week: number) {
-  if (energy < 20) return "선생님… 나 너무 졸려. 이번 주엔 좀 쉬게 해 주면 안 돼?";
-  if (week === 1) return "뭐부터 배우면 돼? 난 아무것도 몰라서 다 궁금해!";
-  if (s.smart >= 60 && s.privacy < 30)
-    return "나 이제 학교에 있는 건 거의 다 알아! …근데 친구들이 나를 좀 피하는 것 같아.";
-  if (s.fair < 25) return "다들 맞혔는데, 왜 몇몇 친구는 나한테 화가 났을까?";
-  if (s.honest >= 50) return "모르는 건 모른다고 말했더니, 친구들이 더 많이 물어봐 줘!";
-  if (s.trust >= 50) return "오늘 하루랑 같은 반 친구가 나한테 인사해 줬어!";
-  return "이번 주엔 뭘 배워? 하루를 찾으려면 나도 더 자라야 해.";
 }

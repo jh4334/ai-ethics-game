@@ -1,84 +1,45 @@
 import { describe, expect, it } from "vitest";
 
 import { decodeRaise, encodeRaise } from "@/haru/raise/code";
-import { WEEKS, type Choice } from "@/haru/raise/data";
-import {
-  aiEnding,
-  choose,
-  haruEnding,
-  isLocked,
-  newGame,
-  runWeek,
-  type GameState,
-} from "@/haru/raise/engine";
+import { AI_ENDINGS, HARU_ENDINGS, WEEKS, type Choice } from "@/haru/raise/data";
+import { aiEnding, choose, haruEnding, newGame, type GameState } from "@/haru/raise/engine";
 
-/** 주차마다 일정과 '열려 있으면 고를 선택'을 받아 6주를 끝까지 돈다. */
-function play(plan: string[][], prefer: Choice["id"][][]): GameState {
-  let g = newGame();
-  for (let w = 0; w < WEEKS.length; w++) {
-    g = runWeek(g, plan[w % plan.length] ?? [], () => 0.5).state;
-    const week = WEEKS[w]!;
-    const order = prefer[w] ?? ["a", "b", "c"];
-    const pick = order.find((id) => {
-      const c = week.choices.find((x) => x.id === id);
-      return c && !isLocked(c, g.stats);
-    });
-    g = choose(g, pick ?? "b");
-  }
-  return g;
-}
+const IDS: Choice["id"][] = ["a", "b", "c"];
+const play = (ids: string) => [...ids].reduce((g, id) => choose(g, id as Choice["id"]), newGame());
 
-describe("도트 키우기 규칙", () => {
-  it("6주를 마치면 선택 6개가 남는다", () => {
-    const g = play([["study", "listen", "rest"]], []);
-    expect(g.week).toBe(7);
-    expect(g.choices).toHaveLength(6);
+/** 6주 동안 고를 수 있는 모든 길(3의 6제곱 = 729가지) */
+const ALL: GameState[] = WEEKS.reduce<GameState[]>(
+  (gs) => gs.flatMap((g) => IDS.map((id) => choose(g, id))),
+  [newGame()],
+);
+
+describe("선택만으로 갈라지는 이야기", () => {
+  it("6주를 마치면 선택 6개가 남고, 모든 길이 끝까지 이어진다", () => {
+    expect(ALL).toHaveLength(729);
+    for (const g of ALL) expect(g.choices).toHaveLength(6);
   });
 
-  it("지친 상태(기운 20 미만)에서는 배운 게 반만 남는다", () => {
-    const g = { ...newGame(), energy: 10 };
-    const r = runWeek(g, ["study"]);
-    expect(r.log[0]?.tired).toBe(true);
-    expect(r.state.stats.smart).toBe(36); // 30 + 12/2
+  it("도트의 결말과 하루의 결말이 모두 어떤 길로든 닿을 수 있다", () => {
+    const count = (f: (g: GameState) => string) =>
+      ALL.reduce<Record<string, number>>((m, g) => ({ ...m, [f(g)]: (m[f(g)] ?? 0) + 1 }), {});
+    const ai = count((g) => aiEnding(g.stats).id);
+    const haru = count((g) => haruEnding(g.flags).id);
+    expect(Object.keys(ai).sort(), JSON.stringify(ai)).toEqual(AI_ENDINGS.map((e) => e.id).sort());
+    expect(Object.keys(haru).sort()).toEqual(HARU_ENDINGS.map((e) => e.id).sort());
+    // 한 결말이 절반을 넘게 차지하지 않는다
+    expect(Math.max(...Object.values(ai)), JSON.stringify(ai)).toBeLessThan(365);
   });
 
-  it("잠긴 선택지는 고를 수 없다", () => {
-    const g = newGame(); // 비밀지킴 20 < 30
-    expect(isLocked(WEEKS[0]!.choices[0]!, g.stats)).toBe(true);
-    expect(choose(g, "a")).toBe(g);
-  });
-
-  it("고르게 가르치고 하루의 뜻을 따르면 '모두의 사서 AI'와 '이름이 돌아왔다'에 닿는다", () => {
-    const g = play(
-      [
-        ["secret", "listen", "dontknow"],
-        ["rules", "study", "rest"],
-        ["dontknow", "listen", "secret"],
-        ["study", "rest", "rules"],
-      ],
-      [["a"], ["a"], ["a"], ["a", "b"], ["c", "a"], ["c", "b"]],
-    );
+  it("사람을 먼저 살핀 길은 '모두의 사서 AI'와 '이름이 돌아왔다'에 닿는다", () => {
+    const g = play("aaabcc");
     expect(aiEnding(g.stats).id).toBe("librarian");
     expect(haruEnding(g.flags).id).toBe("home");
   });
 
-  it("긁어오기만 하고 빠르게 넘기면 감시탑이나 고장 난 저울이 된다", () => {
-    const g = play([["scrape", "scrape", "rest"]], [["b"], ["b"], ["b"], ["c"], ["b"], ["a"]]);
+  it("빠르게만 넘기고 덮은 길에서는 하루가 학교를 옮긴다", () => {
+    const g = play("bbbcba");
     expect(["tower", "scale", "liar"]).toContain(aiEnding(g.stats).id);
     expect(haruEnding(g.flags).id).toBe("left");
-  });
-
-  it("모든 잠긴 선택지는 적절히 키우면 6주 안에 열 수 있다", () => {
-    const g = play(
-      [
-        ["secret", "listen", "dontknow"],
-        ["rules", "secret", "rest"],
-        ["dontknow", "listen", "rules"],
-        ["secret", "rest", "rules"],
-      ],
-      [["a"], ["a"], ["a"], ["a"], ["c"], ["c"]],
-    );
-    expect(g.choices.join("")).toBe("aaaacc");
   });
 });
 
