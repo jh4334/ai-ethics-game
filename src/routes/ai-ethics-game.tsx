@@ -16,7 +16,7 @@ function AiEthicsGame() {
             to="/haru"
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
-            학생 화면 · 1장 빈자리의 서랍
+            학생 화면 · 도트 키우기
           </Link>
           <Link
             to="/haru/teacher"

@@ -963,3 +963,387 @@
     display: none !important;
   }
 }
+
+/* ---------- 도트 키우기 ---------- */
+.haru .stage {
+  flex-direction: row;
+  align-items: stretch;
+}
+.haru .dotside {
+  flex: 1;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-right: 2px solid var(--line);
+  background: radial-gradient(circle at 50% 40%, #fff8e6, transparent 70%);
+}
+.haru .dotside.small {
+  justify-content: flex-start;
+}
+.haru .dotside.small .stats {
+  width: 100%;
+}
+.haru .dotsay {
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  padding: 12px 16px;
+  max-width: 340px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0;
+  position: relative;
+}
+.haru .dotsay::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  border: 10px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--ink);
+  transform: translateX(-50%);
+}
+.haru .panelside {
+  flex: 1.4;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.haru .wk {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: bold;
+}
+.haru .wk small {
+  font-size: 0.9rem;
+  color: var(--ink2);
+  font-weight: normal;
+}
+.haru .stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.haru .stat {
+  display: grid;
+  grid-template-columns: 104px 1fr 62px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.haru .strack {
+  height: 16px;
+  background: var(--paper2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.haru .sfill {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  transition: width 0.6s ease;
+}
+.haru .stat.energy .sfill {
+  background: #9ab06a;
+}
+.haru .sval {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+.haru .sval em,
+.haru .deltas i,
+.haru .ag i {
+  font-style: normal;
+  font-size: 0.8rem;
+  margin-left: 4px;
+}
+.haru .up {
+  color: var(--ok);
+}
+.haru .down {
+  color: var(--warn);
+}
+.haru .acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+.haru .act {
+  position: relative;
+  text-align: left;
+  background: #fffdf6;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink);
+  min-height: 132px;
+  transition:
+    transform 0.12s,
+    border-color 0.12s;
+}
+.haru .act:hover {
+  transform: translateY(-2px);
+  border-color: var(--ink2);
+}
+.haru .act.on {
+  border-color: var(--ink);
+  background: #fff1c4;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.haru .act.risky {
+  background: #fdf1ee;
+}
+.haru .act.risky.on {
+  background: #f8d9cf;
+}
+.haru .act .ai {
+  font-size: 1.6rem;
+}
+.haru .act .ad {
+  font-size: 0.82rem;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+.haru .act .ag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-top: auto;
+}
+.haru .act .ag i {
+  margin: 0;
+}
+.haru .act .ord {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+}
+.haru .logs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.haru .evtag {
+  margin: 0;
+  background: var(--ink);
+  color: var(--pencil);
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-size: 0.88rem;
+}
+.haru .q {
+  font-weight: bold;
+}
+.haru .q2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+.haru .scenebox {
+  width: min(720px, 100%);
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 18px;
+  text-align: left;
+  line-height: 1.7;
+}
+.haru .scenebox p {
+  margin: 4px 0;
+}
+.haru .choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(720px, 100%);
+}
+.haru .choice {
+  text-align: left;
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 14px 18px;
+  font-size: 1.02rem;
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  min-height: 56px;
+}
+.haru .choice:hover:not(:disabled) {
+  background: #fff4cf;
+}
+.haru .choice.locked {
+  border-style: dashed;
+  box-shadow: none;
+  background: #efe7d6;
+  color: #8b8170;
+  cursor: not-allowed;
+}
+.haru .choice .lockhint {
+  display: block;
+  font-size: 0.82rem;
+  margin-top: 4px;
+  color: var(--warn);
+}
+.haru .choice.mine {
+  background: #fff1c4;
+}
+.haru .choice.dim {
+  opacity: 0.4;
+}
+.haru .deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+.haru .deltas i {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.haru .endings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  width: min(900px, 100%);
+}
+.haru .endcard {
+  background: #fffdf6;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.7;
+  text-align: left;
+}
+.haru .endcard p {
+  margin: 0;
+}
+.haru .endcard .stats {
+  width: 100%;
+  margin-top: 8px;
+}
+.haru .etitle {
+  font-family: var(--hand);
+  font-size: 2rem;
+  text-align: center;
+}
+.haru .pathbox {
+  width: min(900px, 100%);
+  background: #fffdf6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: left;
+}
+.haru .ptitle {
+  margin: 0 0 8px;
+  font-weight: bold;
+}
+.haru .path {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.haru .pcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.haru .pw {
+  font-size: 0.78rem;
+  font-weight: bold;
+  color: var(--ink2);
+  min-height: 2.4em;
+}
+.haru .pnode {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: #9a8f7a;
+}
+.haru .pnode.mine {
+  border: 2px solid var(--ink);
+  background: #fff1c4;
+  color: var(--ink);
+  font-weight: bold;
+}
+@media (max-width: 860px) {
+  .haru .stage {
+    flex-direction: column;
+  }
+  .haru .dotside {
+    border-right: 0;
+    border-bottom: 2px solid var(--line);
+  }
+  .haru .endings {
+    grid-template-columns: 1fr;
+  }
+  .haru .path {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 알림은 오른쪽 위에 띄워 버튼·제목을 가리지 않게 한다 */
+.haru .toast {
+  left: auto;
+  right: 20px;
+  bottom: auto;
+  top: 70px;
+  transform: translateY(-12px);
+  max-width: min(460px, 90%);
+}
+.haru .toast.on {
+  transform: none;
+}
+
+.haru .slots {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.haru .slotchip {
+  border: 2px dashed var(--line);
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  color: var(--ink2);
+  background: transparent;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+.haru .slotchip.on {
+  border: 2px solid var(--ink);
+  background: #fff1c4;
+  color: var(--ink);
+}
+.haru .act:disabled {
+  cursor: default;
+  transform: none;
+}
+.haru .act:disabled:not(.on) {
+  opacity: 0.55;
+}

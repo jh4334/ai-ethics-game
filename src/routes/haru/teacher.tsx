@@ -2,9 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import jsQR from "jsqr";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { COLS, ITEM_COUNT, REVEAL, ROWS } from "@/haru/data";
 import { HARU_HEAD_LINKS } from "@/haru/head";
-import { decodeResult, hiddenRatio, type Ch1Result } from "@/haru/result-code";
+import { decodeRaise, type RaiseResult } from "@/haru/raise/code";
+import { AI_ENDINGS, HARU_ENDINGS, STATS, WEEKS } from "@/haru/raise/data";
 
 export const Route = createFileRoute("/haru/teacher")({
   head: () => ({
@@ -14,98 +14,44 @@ export const Route = createFileRoute("/haru/teacher")({
   component: TeacherBoard,
 });
 
-const STORE = "haru-teacher-ch1";
+const STORE = "haru-teacher-raise";
 
 const QUESTIONS = [
-  "이 물건을 돌려주는 데 꼭 필요했던 칸은 무엇이었니? 누가 그 칸을 볼 필요가 있었니?",
-  "두 짝의 게시판 표에서 실제로 달라진 칸 하나를 짚어 보자. 그 칸 때문에 누가 도움을 받고 누가 불편했을까?",
-  "원본을 파쇄한 짝과 잠가 둔 짝은 각각 무엇을 지키고 무엇을 치렀을까?",
+  "같은 도트로 시작했는데 왜 반마다, 짝마다 전혀 다른 AI가 되었을까?",
+  "'인터넷에서 아무거나 긁어오기'를 고른 짝과 고르지 않은 짝의 도트는 무엇이 달랐니?",
+  "잠겨서 고를 수 없었던 선택지가 있었니? 그 선택지를 열려면 도트에게 무엇을 가르쳐야 했을까?",
+  "5주차에 하루의 이름을 지운 게 도트였다는 걸 알았을 때, 책임은 누구에게 있을까? 도트, 도트를 키운 우리, 도트를 쓴 학교?",
 ];
 
-function load(): Ch1Result[] {
+function load(): RaiseResult[] {
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? (JSON.parse(raw) as Ch1Result[]) : [];
+    return raw ? (JSON.parse(raw) as RaiseResult[]) : [];
   } catch {
     return [];
   }
 }
 
-function sample(): Ch1Result[] {
-  const col = (k: string) => COLS.findIndex((c) => c.k === k);
-  const all = (0b111111 as number) >>> 0;
-  const mk = (cols: string[], extra: Record<string, number> = {}) => {
-    const m = COLS.map(() => 0);
-    cols.forEach((k) => (m[col(k)] = all));
-    Object.entries(extra).forEach(([k, v]) => (m[col(k)] = v));
-    return m;
-  };
+function sample(): RaiseResult[] {
+  const st = (smart: number, fair: number, privacy: number, honest: number, trust: number) => ({
+    smart,
+    fair,
+    privacy,
+    honest,
+    trust,
+  });
   return [
-    {
-      team: 1,
-      markKept: true,
-      returned: 5,
-      direct: 5,
-      leaks: 0,
-      original: "box",
-      tests: 3,
-      sentencesOk: true,
-      board: mk(["name", "addr", "phone", "memo"]),
-      desk: mk(["addr", "memo"]),
-    },
-    {
-      team: 2,
-      markKept: true,
-      returned: 5,
-      direct: 5,
-      leaks: 7,
-      original: "shred",
-      tests: 1,
-      sentencesOk: true,
-      board: mk([]),
-      desk: mk([]),
-    },
-    {
-      team: 3,
-      markKept: false,
-      returned: 3,
-      direct: 3,
-      leaks: 0,
-      original: "shred",
-      tests: 2,
-      sentencesOk: false,
-      board: mk(["name", "mark", "addr", "phone", "memo"]),
-      desk: mk(["mark", "addr", "memo"]),
-    },
-    {
-      team: 4,
-      markKept: true,
-      returned: 5,
-      direct: 3,
-      leaks: 2,
-      original: "box",
-      tests: 4,
-      sentencesOk: true,
-      board: mk(["name", "addr", "phone", "memo"], { mark: 0b000011 }),
-      desk: mk(["memo"]),
-    },
-    {
-      team: 5,
-      markKept: true,
-      returned: 5,
-      direct: 5,
-      leaks: 1,
-      original: "shred",
-      tests: 2,
-      sentencesOk: true,
-      board: mk(["addr", "phone", "memo"]),
-      desk: mk(["addr", "memo"]),
-    },
+    { team: 1, ai: "librarian", haru: "home", choices: "aaacab", stats: st(58, 62, 66, 60, 71) },
+    { team: 2, ai: "tower", haru: "spotlight", choices: "bbbcba", stats: st(88, 33, 12, 31, 22) },
+    { team: 3, ai: "clumsy", haru: "home", choices: "ccabcb", stats: st(36, 55, 61, 58, 60) },
+    { team: 4, ai: "scale", haru: "left", choices: "bbccbb", stats: st(70, 18, 24, 22, 14) },
+    { team: 5, ai: "growing", haru: "blank", choices: "aacbab", stats: st(52, 48, 51, 47, 49) },
+    { team: 6, ai: "liar", haru: "left", choices: "cbbcba", stats: st(66, 38, 35, 18, 20) },
   ];
 }
 
 function TeacherBoard() {
-  const [results, setResults] = useState<Ch1Result[]>([]);
+  const [results, setResults] = useState<RaiseResult[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [manual, setManual] = useState("");
   const [msg, setMsg] = useState("");
@@ -129,9 +75,9 @@ function TeacherBoard() {
   }, [results, loaded]);
 
   const accept = useCallback((code: string) => {
-    const r = decodeResult(code);
+    const r = decodeRaise(code);
     if (!r) {
-      setMsg("이 QR은 「하루와 사라진 이름」 1장 결과가 아니에요.");
+      setMsg("이 QR은 「도트 키우기」 결과가 아니에요.");
       return false;
     }
     setResults((rs) => [...rs.filter((x) => x.team !== r.team), r].sort((a, b) => a.team - b.team));
@@ -196,82 +142,48 @@ function TeacherBoard() {
 
   const n = results.length;
   const stats = useMemo(() => {
-    const cnt = (f: (r: Ch1Result) => boolean) => results.filter(f).length;
-    const avg = (arr: number[][]) =>
-      COLS.map((_, i) => (arr.length ? arr.reduce((s, a) => s + (a[i] ?? 0), 0) / arr.length : 0));
+    const count = (f: (r: RaiseResult) => boolean) => results.filter(f).length;
     return {
-      box: cnt((r) => r.original === "box"),
-      kept: cnt((r) => r.markKept),
-      allBack: cnt((r) => r.returned === ITEM_COUNT),
-      noLeak: cnt((r) => r.leaks === 0),
-      both: cnt((r) => r.returned === ITEM_COUNT && r.leaks === 0),
-      flow: {
-        keptBox: cnt((r) => r.markKept && r.original === "box"),
-        keptShred: cnt((r) => r.markKept && r.original === "shred"),
-        lostBox: cnt((r) => !r.markKept && r.original === "box"),
-        lostShred: cnt((r) => !r.markKept && r.original === "shred"),
-      },
-      boardHide: avg(results.map((r) => hiddenRatio(r.board))),
-      deskHide: avg(results.map((r) => hiddenRatio(r.desk))),
+      ai: AI_ENDINGS.map((e) => ({ e, k: count((r) => r.ai === e.id) })),
+      haru: HARU_ENDINGS.map((e) => ({ e, k: count((r) => r.haru === e.id) })),
+      weeks: WEEKS.map((w, i) =>
+        w.choices.map((c) => ({ c, k: count((r) => r.choices[i] === c.id) })),
+      ),
+      avg: STATS.map((s) =>
+        n ? Math.round(results.reduce((t, r) => t + r.stats[s.k], 0) / n) : 0,
+      ),
     };
-  }, [results]);
+  }, [results, n]);
 
   const Bar = ({
     label,
     k,
     total = n,
-    warm = false,
-    ratio = false,
+    color,
   }: {
     label: string;
     k: number;
     total?: number;
-    warm?: boolean;
-    ratio?: boolean;
+    color?: string;
   }) => (
     <div className="bar">
       <span className="lbl">{label}</span>
       <span className="track">
         <span
-          className={`fill ${warm ? "warm" : ""}`}
-          style={{ width: `${total ? (k / total) * 100 : 0}%`, display: "block" }}
+          className="fill"
+          style={{
+            width: `${total ? (k / total) * 100 : 0}%`,
+            display: "block",
+            background: color,
+          }}
         />
       </span>
       <span className="val">
-        {ratio ? `${k}%` : `${k}짝 (${total ? Math.round((k / total) * 100) : 0}%)`}
+        {total === 100 ? k : `${k}짝 (${total ? Math.round((k / total) * 100) : 0}%)`}
       </span>
     </div>
   );
-  const Node = ({ title, k }: { title: string; k: number }) => (
-    <div className={`node ${k ? "" : "zero"}`}>
-      <b>{k}</b>
-      {title}
-    </div>
-  );
-  const Mini = ({ mask }: { mask: number[] }) => (
-    <table className="mini">
-      <thead>
-        <tr>
-          {COLS.map((c) => (
-            <th key={c.k}>{c.label.slice(0, 2)}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {ROWS.map((r, ri) => (
-          <tr key={r.id}>
-            {COLS.map((c, ci) => (
-              <td
-                key={c.k}
-                className={(mask[ci] ?? 0) & (1 << ri) ? "h" : ""}
-                title={`${r.who} · ${c.label}`}
-              />
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+
   const a = results.find((r) => r.team === cmp[0]);
   const b = results.find((r) => r.team === cmp[1]);
 
@@ -280,7 +192,7 @@ function TeacherBoard() {
       <main className="book">
         <header className="top">
           <span className="chip">선생님</span>
-          <h1>1장 결과 모으기 · 우리 반 사건책</h1>
+          <h1>도트 키우기 · 우리 반 결과 모으기</h1>
           <span className="goal">{n}짝 모임</span>
         </header>
         <section className="scene teach">
@@ -305,7 +217,7 @@ function TeacherBoard() {
             <canvas ref={canvasRef} style={{ display: "none" }} />
             <p className="muted" role="status" data-testid="msg">
               {msg ||
-                "학생 화면 마지막의 QR을 찍으면 결과가 이 기기에만 모입니다. 서버로 보내지 않아요."}
+                "학생 화면 결말의 QR을 찍으면 결과가 이 기기에만 모입니다. 서버로 보내지 않아요."}
             </p>
             <form
               onSubmit={(e) => {
@@ -320,7 +232,7 @@ function TeacherBoard() {
                 id="manual"
                 value={manual}
                 onChange={(e) => setManual(e.target.value)}
-                placeholder="HARU1.…"
+                placeholder="HARU2.…"
                 data-testid="manual"
               />
             </form>
@@ -331,22 +243,16 @@ function TeacherBoard() {
                   <thead>
                     <tr>
                       <th>짝</th>
-                      <th>돌아감</th>
-                      <th>노출</th>
-                      <th>✎17</th>
-                      <th>원본</th>
+                      <th>도트</th>
+                      <th>하루</th>
                     </tr>
                   </thead>
                   <tbody>
                     {results.map((r) => (
                       <tr key={r.team}>
                         <td>{r.team}</td>
-                        <td>
-                          {r.returned}/{ITEM_COUNT}
-                        </td>
-                        <td>{r.leaks}</td>
-                        <td>{r.markKept ? "남김" : "지움"}</td>
-                        <td>{r.original === "box" ? "🔒" : "✂"}</td>
+                        <td>{AI_ENDINGS.find((e) => e.id === r.ai)?.title}</td>
+                        <td>{HARU_ENDINGS.find((e) => e.id === r.haru)?.title.split(",")[0]}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -378,68 +284,61 @@ function TeacherBoard() {
 
           <div className="col r">
             <div className="panel">
-              <h3>우리 반은 어떤 길을 걸었나</h3>
-              <div className="flow" data-testid="flow">
-                <Node title="표를 확정한 짝" k={n} />
-                <div className="stack">
-                  <Node title="스케치북 표식 남김" k={stats.kept} />
-                  <Node title="스케치북 표식 지움" k={n - stats.kept} />
-                </div>
-                <div className="stack">
-                  <Node title="남김 → 원본 잠금 🔒" k={stats.flow.keptBox} />
-                  <Node title="남김 → 원본 파쇄 ✂" k={stats.flow.keptShred} />
-                  <Node title="지움 → 원본 잠금 🔒" k={stats.flow.lostBox} />
-                  <Node title="지움 → 원본 파쇄 ✂" k={stats.flow.lostShred} />
-                </div>
+              <h3>우리 반 도트들은 어떤 AI가 되었나</h3>
+              {stats.ai.map(({ e, k }) => (
+                <Bar key={e.id} label={`${e.emoji} ${e.title}`} k={k} />
+              ))}
+            </div>
+
+            <div className="panel">
+              <h3>하루는 어떻게 되었나</h3>
+              {stats.haru.map(({ e, k }) => (
+                <Bar
+                  key={e.id}
+                  label={e.title.split(",")[0] ?? e.title}
+                  k={k}
+                  color="var(--pencil)"
+                />
+              ))}
+            </div>
+
+            <div className="panel">
+              <h3>주차별 갈림길 — 우리 반은 어디로 갔나</h3>
+              <div className="path" data-testid="flow">
+                {WEEKS.map((w, i) => (
+                  <div key={w.n} className="pcol">
+                    <span className="pw">
+                      {w.n}주 · {w.title}
+                    </span>
+                    {stats.weeks[i]?.map(({ c, k }) => (
+                      <span
+                        key={c.id}
+                        className={`pnode ${k ? "mine" : ""}`}
+                        style={{ opacity: n ? 0.35 + 0.65 * (k / n) : 0.4 }}
+                      >
+                        <b>{n ? Math.round((k / n) * 100) : 0}%</b> {c.text}
+                      </span>
+                    ))}
+                  </div>
+                ))}
               </div>
             </div>
 
             <div className="panel">
-              <h3>결과</h3>
-              <Bar label="물건 모두 돌려줌" k={stats.allBack} />
-              <Bar label="정보 노출 0곳" k={stats.noLeak} />
-              <Bar label="둘 다 해냄" k={stats.both} warm />
-              <Bar label={`원본 ${REVEAL.box.label}`} k={stats.box} />
-              <Bar label={`원본 ${REVEAL.shred.label}`} k={n - stats.box} />
+              <h3>도트 능력치 평균</h3>
+              {STATS.map((s, i) => (
+                <Bar
+                  key={s.k}
+                  label={`${s.icon} ${s.label}`}
+                  k={stats.avg[i] ?? 0}
+                  total={100}
+                  color={s.color}
+                />
+              ))}
             </div>
 
             <div className="panel">
-              <h3>칸마다 가린 비율 (평균)</h3>
-              <div className="cmp">
-                <div>
-                  <p className="muted">복도 게시판</p>
-                  {COLS.map((c, i) => (
-                    <Bar
-                      key={c.k}
-                      label={c.label}
-                      k={Math.round((stats.boardHide[i] ?? 0) * 100)}
-                      total={100}
-                      ratio
-                      warm={c.k === "mark"}
-                    />
-                  ))}
-                </div>
-                <div>
-                  <p className="muted">선생님 책상</p>
-                  {COLS.map((c, i) => (
-                    <Bar
-                      key={c.k}
-                      label={c.label}
-                      k={Math.round((stats.deskHide[i] ?? 0) * 100)}
-                      total={100}
-                      ratio
-                      warm={c.k === "mark"}
-                    />
-                  ))}
-                </div>
-              </div>
-              <p className="muted">
-                모든 짝의 표를 합쳐, 값이 있는 칸 중 몇 %를 가렸는지 보여 줍니다.
-              </p>
-            </div>
-
-            <div className="panel">
-              <h3>두 짝 나란히 보기</h3>
+              <h3>두 짝의 도트 나란히 보기</h3>
               <div className="btnrow" style={{ alignItems: "center" }}>
                 {[0, 1].map((side) => (
                   <select
@@ -470,21 +369,33 @@ function TeacherBoard() {
                 <div className="cmp" style={{ marginTop: 10 }}>
                   {[a, b].map((r) => (
                     <div key={r.team}>
-                      <p style={{ margin: "0 0 4px", fontWeight: "bold" }}>
-                        {r.team}번 짝 · 돌아감 {r.returned}/{ITEM_COUNT} · 노출 {r.leaks}
+                      <p style={{ margin: "0 0 6px", fontWeight: "bold" }}>
+                        {r.team}번 짝 · {AI_ENDINGS.find((e) => e.id === r.ai)?.title}
                       </p>
-                      <p className="muted">복도 게시판 (검은 칸 = 가림)</p>
-                      <Mini mask={r.board} />
-                      <p className="muted" style={{ marginTop: 6 }}>
-                        원본: {REVEAL[r.original].label} · 표식 ✎17 {r.markKept ? "남김" : "지움"}
-                      </p>
+                      {STATS.map((s) => (
+                        <Bar
+                          key={s.k}
+                          label={s.label}
+                          k={r.stats[s.k]}
+                          total={100}
+                          color={s.color}
+                        />
+                      ))}
+                      <ol
+                        className="muted"
+                        style={{ margin: "6px 0 0", paddingLeft: 20, listStyle: "decimal" }}
+                      >
+                        {WEEKS.map((w, i) => (
+                          <li key={w.n}>{w.choices.find((c) => c.id === r.choices[i])?.text}</li>
+                        ))}
+                      </ol>
                     </div>
                   ))}
                 </div>
               ) : (
                 <p className="muted">
-                  서로 다른 선택을 한 두 짝을 골라 화면에 띄우고, 실제로 달라진 칸 하나를 학생이
-                  먼저 짚게 해 보세요.
+                  서로 다른 AI가 된 두 짝을 골라 화면에 띄우고, 두 도트의 길이 처음 갈라진 주차를
+                  학생이 먼저 찾게 해 보세요.
                 </p>
               )}
             </div>

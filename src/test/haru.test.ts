@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { ITEM_COUNT, ROWS, type ColKey, type View } from "@/haru/data";
 import { cellKey, evaluate } from "@/haru/evaluate";
-import { decodeResult, encodeResult, hiddenRatio, maskOf } from "@/haru/result-code";
 import { buildSentences, checkSentences } from "@/haru/sentences";
 
 function hide(spec: Partial<Record<View, ColKey[]>>, extra: Partial<Record<View, string[]>> = {}) {
@@ -53,36 +52,6 @@ describe("1장 판정", () => {
   it("이름과 보청기 물건이 함께 보이면 서아의 비밀이 노출된다", () => {
     const r = evaluate(hide({ board: ["addr", "phone", "memo"], desk: ["addr", "memo"] }));
     expect(r.leaks).toBe(1);
-  });
-});
-
-describe("결과 QR 코드", () => {
-  it("인코딩한 결과를 그대로 되돌린다", () => {
-    const hidden = hide({ board: ["name", "addr"], desk: ["memo"] });
-    const res = {
-      team: 12,
-      markKept: true,
-      returned: 5,
-      direct: 4,
-      leaks: 1,
-      original: "box" as const,
-      tests: 3,
-      sentencesOk: true,
-      board: maskOf(hidden, "board"),
-      desk: maskOf(hidden, "desk"),
-    };
-    expect(decodeResult(encodeResult(res))).toEqual(res);
-  });
-
-  it("다른 형식의 QR은 받지 않는다", () => {
-    expect(decodeResult("https://example.com")).toBeNull();
-    expect(decodeResult("HARU1.1.2.5.5.0.s.1.1.0000000.0000000")).toBeNull();
-  });
-
-  it("값이 있는 칸 기준으로 가린 비율을 계산한다", () => {
-    const ratio = hiddenRatio(maskOf(hide({ board: ["addr"] }), "board"));
-    expect(ratio[4]).toBe(1);
-    expect(ratio[0]).toBe(0);
   });
 });
 
