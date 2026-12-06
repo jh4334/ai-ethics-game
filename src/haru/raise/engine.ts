@@ -41,12 +41,24 @@ function add(stats: Stats, delta: Partial<Stats>, scale = 1): Stats {
   return out;
 }
 
-export type ActivityLog = { activity: Activity; tired: boolean; delta: Partial<Stats> };
+export type Outcome = "great" | "normal" | "tired";
+export type ActivityLog = {
+  activity: Activity;
+  tired: boolean;
+  outcome: Outcome;
+  delta: Partial<Stats>;
+};
 
-/** 이번 주 일정 실행. 기운이 20 미만인 상태에서 하는 공부는 절반만 남고 친구신뢰가 조금 깎인다. */
+/**
+ * 이번 주 일정 실행(프린세스메이커식).
+ * - 기운이 20 미만이면 '지침': 배운 것이 반만 남고 친구신뢰가 3 깎인다.
+ * - 기운이 넉넉할수록 '대성공'(1.5배) 확률이 오른다: 기운 60 이상 25%, 그 밖 10%.
+ * rng는 테스트에서 고정값을 넣을 수 있게 받는다(0.5면 늘 보통).
+ */
 export function runWeek(
   state: GameState,
   picks: string[],
+  rng: () => number = Math.random,
 ): { state: GameState; log: ActivityLog[] } {
   let { stats, energy } = state;
   const before = stats;
@@ -55,12 +67,17 @@ export function runWeek(
     const a = ACTIVITIES.find((x) => x.id === id);
     if (!a) continue;
     const tired = a.energy < 0 && energy < 20;
-    const delta: Partial<Stats> = tired
-      ? { ...halve(a.gain), trust: (a.gain.trust ?? 0) / 2 - 3 }
-      : a.gain;
+    const greatChance = a.energy < 0 ? (energy >= 60 ? 0.25 : 0.1) : 0;
+    const outcome: Outcome = tired ? "tired" : rng() < greatChance ? "great" : "normal";
+    const delta: Partial<Stats> =
+      outcome === "tired"
+        ? { ...halve(a.gain), trust: (a.gain.trust ?? 0) / 2 - 3 }
+        : outcome === "great"
+          ? scaleUp(a.gain)
+          : a.gain;
     stats = add(stats, delta);
     energy = clamp(energy + a.energy);
-    log.push({ activity: a, tired, delta });
+    log.push({ activity: a, tired, outcome, delta });
   }
   return {
     state: {
@@ -71,6 +88,16 @@ export function runWeek(
     },
     log,
   };
+}
+
+/** 대성공: 오르는 능력치만 1.5배(내려가는 쪽은 그대로) */
+function scaleUp(g: Partial<Stats>): Partial<Stats> {
+  const out: Partial<Stats> = {};
+  for (const s of STATS) {
+    const v = g[s.k];
+    if (v !== undefined) out[s.k] = v > 0 ? Math.round(v * 1.5) : v;
+  }
+  return out;
 }
 
 function halve(g: Partial<Stats>): Partial<Stats> {

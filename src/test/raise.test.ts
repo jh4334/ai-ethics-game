@@ -16,7 +16,7 @@ import {
 function play(plan: string[][], prefer: Choice["id"][][]): GameState {
   let g = newGame();
   for (let w = 0; w < WEEKS.length; w++) {
-    g = runWeek(g, plan[w % plan.length] ?? []).state;
+    g = runWeek(g, plan[w % plan.length] ?? [], () => 0.5).state;
     const week = WEEKS[w]!;
     const order = prefer[w] ?? ["a", "b", "c"];
     const pick = order.find((id) => {

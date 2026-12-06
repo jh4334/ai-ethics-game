@@ -126,6 +126,10 @@ export type Week = {
   scene: string[]; // 사건 설명(대사)
   question: string;
   choices: Choice[];
+  /** 디트로이트식 제한 시간(초). 시간이 다 되면 timeout 선택지를 도트가 혼자 고른다. */
+  timer?: number;
+  timeout?: Choice["id"];
+  timeoutText?: string;
 };
 
 export const WEEKS: Week[] = [
@@ -255,6 +259,9 @@ export const WEEKS: Week[] = [
   {
     n: 4,
     title: "목소리를 입은 종이새",
+    timer: 25,
+    timeout: "c",
+    timeoutText: "망설이는 사이, 도트가 혼자 결정했다. 아무도 모르게 파일만 지우기로.",
     theme: "딥페이크",
     scene: [
       "도트가 목소리 흉내 연습을 하다 만든 파일이 단체방에 퍼졌다.",
@@ -300,6 +307,9 @@ export const WEEKS: Week[] = [
   {
     n: 5,
     title: "손 없는 도장",
+    timer: 25,
+    timeout: "b",
+    timeoutText: "아무도 정하지 않자, 도트는 스스로를 더 똑똑하게 고치기 시작했다.",
     theme: "자동화된 결정과 책임",
     scene: [
       "드디어 찾았다. 축제 다음 날 밤 00:17, 출석 자동 정리가 돌아갔다.",
