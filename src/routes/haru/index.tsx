@@ -103,7 +103,7 @@ function RaiseDot() {
   const [lastDelta, setLastDelta] = useState<Partial<Stats>>({});
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const [team, setTeam] = useState(1);
+  const [team, setTeam] = useState<number | null>(null); // 짝 번호를 고르기 전에는 QR을 만들지 않는다
   const [qr, setQr] = useState<string | null>(null);
   const [muted, setMutedState] = useState(false);
   const [timerOn, setTimerOn] = useState(true);
@@ -312,15 +312,16 @@ function RaiseDot() {
     bgm("off");
     sfx("ending");
   };
-  const code = done
-    ? encodeRaise({
-        team,
-        ai: ai.id,
-        haru: haru.id,
-        choices: game.choices.join(""),
-        stats: game.stats,
-      })
-    : "";
+  const code =
+    done && team !== null
+      ? encodeRaise({
+          team,
+          ai: ai.id,
+          haru: haru.id,
+          choices: game.choices.join(""),
+          stats: game.stats,
+        })
+      : "";
   useEffect(() => {
     if (scene !== "ending" || !code) return;
     let alive = true;
@@ -787,10 +788,10 @@ function RaiseDot() {
             </div>
 
             <div className="share">
-              {qr ? (
+              {qr && code ? (
                 <img src={qr} alt="선생님 화면에 보여 줄 결과 QR" data-testid="qr" />
               ) : (
-                <div style={{ width: 150, height: 150 }} />
+                <div className="qrwait">짝 번호를 고르면 QR이 나와요</div>
               )}
               <div>
                 <p style={{ margin: "0 0 8px", fontWeight: "bold" }}>
@@ -799,10 +800,11 @@ function RaiseDot() {
                 <label>
                   우리 짝 번호{" "}
                   <select
-                    value={team}
-                    onChange={(e) => setTeam(Number(e.target.value))}
+                    value={team ?? ""}
+                    onChange={(e) => setTeam(e.target.value ? Number(e.target.value) : null)}
                     data-testid="team"
                   >
+                    <option value="">번호 고르기</option>
                     {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
                         {n}번 짝

@@ -106,6 +106,16 @@ function halve(g: Partial<Stats>): Partial<Stats> {
   return out;
 }
 
+/** 주차별 선택 문자열("abcabc")에서 게임이 남기는 플래그를 다시 만든다. 교사 화면·예시 검산용. */
+export function flagsFromChoices(choices: string): string[] {
+  const flags: string[] = [];
+  WEEKS.forEach((w, i) => {
+    const c = w.choices.find((x) => x.id === choices[i]);
+    if (c?.flag) flags.push(c.flag);
+  });
+  return flags;
+}
+
 export function isLocked(choice: Choice, stats: Stats): boolean {
   return (choice.need ?? []).some((n) => stats[n.k] < n.min);
 }

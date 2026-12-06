@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HARU_HEAD_LINKS } from "@/haru/head";
 import { decodeRaise, type RaiseResult } from "@/haru/raise/code";
 import { AI_ENDINGS, HARU_ENDINGS, STATS, WEEKS } from "@/haru/raise/data";
+import { SAMPLE_RESULTS } from "@/haru/raise/sample";
 
 export const Route = createFileRoute("/haru/teacher")({
   head: () => ({
@@ -14,7 +15,12 @@ export const Route = createFileRoute("/haru/teacher")({
   component: TeacherBoard,
 });
 
-const STORE = "haru-teacher-raise";
+const OLD_STORE = "haru-teacher-raise"; // 반 구분이 없던 예전 저장 형식
+const STORE = "haru-teacher-raise-v2";
+const DEFAULT_SESSION = "기본 수업";
+
+/** 반·회차(수업)마다 결과를 따로 보관한다 */
+type Store = { current: string; sessions: Record<string, RaiseResult[]> };
 
 const QUESTIONS = [
   "같은 도트로 시작했는데 왜 반마다, 짝마다 전혀 다른 AI가 되었을까?",
@@ -23,35 +29,37 @@ const QUESTIONS = [
   "5주차에 하루의 이름을 지운 게 도트였다는 걸 알았을 때, 책임은 누구에게 있을까? 도트, 도트를 키운 우리, 도트를 쓴 학교?",
 ];
 
-function load(): RaiseResult[] {
+function load(): Store {
+  const empty: Store = { current: DEFAULT_SESSION, sessions: { [DEFAULT_SESSION]: [] } };
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? (JSON.parse(raw) as RaiseResult[]) : [];
+    if (raw) {
+      const s = JSON.parse(raw) as Store;
+      if (s.sessions && s.current && s.sessions[s.current]) return s;
+    }
+    // 예전 형식(반 구분 없는 배열)이 있으면 '기본 수업'으로 옮긴다
+    const old = localStorage.getItem(OLD_STORE);
+    if (old)
+      return {
+        current: DEFAULT_SESSION,
+        sessions: { [DEFAULT_SESSION]: JSON.parse(old) as RaiseResult[] },
+      };
   } catch {
-    return [];
+    /* 읽기 실패 시 빈 저장소 */
   }
+  return empty;
 }
 
-function sample(): RaiseResult[] {
-  const st = (smart: number, fair: number, privacy: number, honest: number, trust: number) => ({
-    smart,
-    fair,
-    privacy,
-    honest,
-    trust,
-  });
-  return [
-    { team: 1, ai: "librarian", haru: "home", choices: "aaacab", stats: st(58, 62, 66, 60, 71) },
-    { team: 2, ai: "tower", haru: "spotlight", choices: "bbbcba", stats: st(88, 33, 12, 31, 22) },
-    { team: 3, ai: "clumsy", haru: "home", choices: "ccabcb", stats: st(36, 55, 61, 58, 60) },
-    { team: 4, ai: "scale", haru: "left", choices: "bbccbb", stats: st(70, 18, 24, 22, 14) },
-    { team: 5, ai: "growing", haru: "blank", choices: "aacbab", stats: st(52, 48, 51, 47, 49) },
-    { team: 6, ai: "liar", haru: "left", choices: "cbbcba", stats: st(66, 38, 35, 18, 20) },
-  ];
-}
+const haruShort = (id: string) => HARU_ENDINGS.find((e) => e.id === id)?.short ?? id;
 
 function TeacherBoard() {
-  const [results, setResults] = useState<RaiseResult[]>([]);
+  const [store, setStore] = useState<Store>({
+    current: DEFAULT_SESSION,
+    sessions: { [DEFAULT_SESSION]: [] },
+  });
+  const [demo, setDemo] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [saveError, setSaveError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [manual, setManual] = useState("");
   const [msg, setMsg] = useState("");
@@ -62,17 +70,21 @@ function TeacherBoard() {
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    setResults(load());
+    setStore(load());
     setLoaded(true);
   }, []);
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(STORE, JSON.stringify(results));
+      localStorage.setItem(STORE, JSON.stringify(store));
+      setSaveError(false);
     } catch {
-      /* 저장 불가 */
+      setSaveError(true);
     }
-  }, [results, loaded]);
+  }, [store, loaded]);
+
+  const real = store.sessions[store.current] ?? [];
+  const results = demo ? SAMPLE_RESULTS : real;
 
   const accept = useCallback((code: string) => {
     const r = decodeRaise(code);
@@ -80,10 +92,33 @@ function TeacherBoard() {
       setMsg("이 QR은 「도트 키우기」 결과가 아니에요.");
       return false;
     }
-    setResults((rs) => [...rs.filter((x) => x.team !== r.team), r].sort((a, b) => a.team - b.team));
-    setMsg(`✅ ${r.team}번 짝 결과를 받았어요.`);
+    setDemo(false); // 실제 결과가 들어오면 예시 화면을 닫는다
+    setStore((s) => {
+      const list = s.sessions[s.current] ?? [];
+      const replaced = list.some((x) => x.team === r.team);
+      setMsg(
+        replaced
+          ? `✅ ${r.team}번 짝 결과를 받았어요. (이 수업에 있던 ${r.team}번 짝 결과를 새 결과로 바꿨어요)`
+          : `✅ ${r.team}번 짝 결과를 받았어요.`,
+      );
+      const next = [...list.filter((x) => x.team !== r.team), r].sort((a, b) => a.team - b.team);
+      return { ...s, sessions: { ...s.sessions, [s.current]: next } };
+    });
     return true;
   }, []);
+
+  const addSession = () => {
+    const name = newName.trim();
+    if (!name) return;
+    setStore((s) => ({
+      current: name,
+      sessions: s.sessions[name] ? s.sessions : { ...s.sessions, [name]: [] },
+    }));
+    setNewName("");
+    setDemo(false);
+    setCmp([null, null]);
+    setMsg(`「${name}」 수업으로 바꿨어요. 이제 받는 결과는 여기에 모여요.`);
+  };
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -193,10 +228,58 @@ function TeacherBoard() {
         <header className="top">
           <span className="chip">선생님</span>
           <h1>도트 키우기 · 우리 반 결과 모으기</h1>
-          <span className="goal">{n}짝 모임</span>
+          <span className="goal">
+            {demo ? "예시 데이터를 보는 중" : `${store.current} · ${n}짝 모임`}
+          </span>
         </header>
         <section className="scene teach">
           <div className="col l">
+            <div className="panel session" data-testid="session">
+              <h3>지금 받는 수업</h3>
+              <select
+                value={store.current}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setStore((s) => ({ ...s, current: name }));
+                  setDemo(false);
+                  setCmp([null, null]);
+                }}
+                aria-label="수업 고르기"
+              >
+                {Object.keys(store.sessions).map((name) => (
+                  <option key={name} value={name}>
+                    {name} ({store.sessions[name]?.length ?? 0}짝)
+                  </option>
+                ))}
+              </select>
+              <form
+                className="newsession"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addSession();
+                }}
+              >
+                <input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="새 수업 이름 (예: 5-1 1차시)"
+                  aria-label="새 수업 이름"
+                  data-testid="new-session"
+                />
+                <button className="btn ghost" type="submit">
+                  만들기
+                </button>
+              </form>
+              <p className="muted">
+                반이나 차시가 바뀌면 새 수업을 만드세요. 결과가 섞이지 않아요.
+              </p>
+            </div>
+            {saveError && (
+              <p className="warnline" role="alert">
+                ⚠️ 이 기기에 결과를 저장하지 못했어요. 브라우저의 시크릿 모드나 저장 공간을 확인해
+                주세요.
+              </p>
+            )}
             <div className="btnrow">
               {scanning ? (
                 <button className="btn ghost" onClick={stop}>
@@ -252,7 +335,7 @@ function TeacherBoard() {
                       <tr key={r.team}>
                         <td>{r.team}</td>
                         <td>{AI_ENDINGS.find((e) => e.id === r.ai)?.title}</td>
-                        <td>{HARU_ENDINGS.find((e) => e.id === r.haru)?.title.split(",")[0]}</td>
+                        <td>{haruShort(r.haru)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -262,19 +345,31 @@ function TeacherBoard() {
               )}
             </div>
             <div className="btnrow">
-              <button className="btn ghost" onClick={() => setResults(sample())}>
-                예시 데이터 보기
-              </button>
               <button
                 className="btn ghost"
                 onClick={() => {
-                  if (window.confirm("모은 결과를 모두 지울까요? 되돌릴 수 없어요.")) {
-                    setResults([]);
+                  setDemo((v) => !v);
+                  setCmp([null, null]);
+                }}
+                data-testid="demo"
+              >
+                {demo ? "예시 닫고 실제 결과 보기" : "예시 데이터 보기"}
+              </button>
+              <button
+                className="btn ghost"
+                disabled={demo || real.length === 0}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `「${store.current}」 수업에 모은 결과 ${real.length}건을 지울까요? 되돌릴 수 없어요.`,
+                    )
+                  ) {
+                    setStore((s) => ({ ...s, sessions: { ...s.sessions, [s.current]: [] } }));
                     setCmp([null, null]);
                   }
                 }}
               >
-                모두 지우기
+                이 수업 결과 지우기
               </button>
             </div>
             <Link to="/haru" className="muted">
@@ -283,6 +378,12 @@ function TeacherBoard() {
           </div>
 
           <div className="col r">
+            {demo && (
+              <p className="demobanner" data-testid="demo-banner">
+                👀 지금은 <b>예시 데이터</b>를 보고 있어요. 「{store.current}」에 모은 실제 결과{" "}
+                {real.length}건은 그대로 저장되어 있어요.
+              </p>
+            )}
             <div className="panel">
               <h3>우리 반 도트들은 어떤 AI가 되었나</h3>
               {stats.ai.map(({ e, k }) => (
@@ -293,12 +394,7 @@ function TeacherBoard() {
             <div className="panel">
               <h3>하루는 어떻게 되었나</h3>
               {stats.haru.map(({ e, k }) => (
-                <Bar
-                  key={e.id}
-                  label={e.title.split(",")[0] ?? e.title}
-                  k={k}
-                  color="var(--pencil)"
-                />
+                <Bar key={e.id} label={e.short} k={k} color="var(--pencil)" />
               ))}
             </div>
 

@@ -394,7 +394,7 @@ export const WEEKS: Week[] = [
 ];
 
 export type AiEnding = { id: string; title: string; text: string; emoji: string };
-export type HaruEnding = { id: string; title: string; text: string };
+export type HaruEnding = { id: string; short: string; title: string; text: string };
 
 export const AI_ENDINGS: AiEnding[] = [
   {
@@ -438,21 +438,25 @@ export const AI_ENDINGS: AiEnding[] = [
 export const HARU_ENDINGS: HaruEnding[] = [
   {
     id: "home",
+    short: "이름이 돌아옴",
     title: "하루의 이름이 돌아왔다",
     text: "하루는 출석부에 다시 자기 이름을 썼다. 그리고 자기 이야기를 어디까지 할지는 스스로 정했다.",
   },
   {
     id: "spotlight",
+    short: "시선 앞에 섬",
     title: "이름은 돌아왔지만, 하루는 시선 앞에 섰다",
     text: "모두가 진실을 알게 됐다. 하지만 하루는 한동안 복도를 지나갈 때마다 고개를 숙였다.",
   },
   {
     id: "left",
+    short: "학교를 옮김",
     title: "하루는 학교를 옮겼다",
     text: "이름은 돌아왔지만, 하루의 자리는 비어 있다. 하루가 남긴 반딧불 그림만 교실 뒤에 붙어 있다.",
   },
   {
     id: "blank",
+    short: "빈칸이 남음",
     title: "이름은 돌아왔지만, 빈칸이 남았다",
     text: "출석부는 고쳐졌다. 하지만 다음에 또 누군가 지워진다면 무엇이 달라질까? 아직 답하지 못한 빈칸이 남았다.",
   },
