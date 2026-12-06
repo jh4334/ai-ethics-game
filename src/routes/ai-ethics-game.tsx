@@ -26,6 +26,23 @@ function AiEthicsGame() {
           </Link>
         </div>
       </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium text-foreground">깜박마을</h2>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link
+            to="/village"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            학생 화면 · 1장 등불의 눈
+          </Link>
+          <Link
+            to="/village/teacher"
+            className="rounded-md border border-input px-4 py-2 text-sm font-medium text-foreground"
+          >
+            선생님 화면 · 토론하기
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }
