@@ -20,6 +20,10 @@ export type GameState = {
   flags: string[];
   choices: Choice["id"][]; // 주차별 선택
   history: { week: number; picks: string[]; before: Stats; after: Stats }[];
+  /** 1주차 대면에서 남은 것: 민서의 마음, 고른 말의 길, 찾은 단서 */
+  duel?: { heart: number; path: string[]; clues: string[] };
+  /** 2주차에 찾아온 일과 그때 고른 말 */
+  visit?: { id: string; opt: string };
 };
 
 export const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -35,7 +39,7 @@ export function newGame(): GameState {
   };
 }
 
-function add(stats: Stats, delta: Partial<Stats>, scale = 1): Stats {
+export function addStats(stats: Stats, delta: Partial<Stats>, scale = 1): Stats {
   const out = { ...stats };
   for (const s of STATS) out[s.k] = clamp(out[s.k] + (delta[s.k] ?? 0) * scale);
   return out;
@@ -75,7 +79,7 @@ export function runWeek(
         : outcome === "great"
           ? scaleUp(a.gain)
           : a.gain;
-    stats = add(stats, delta);
+    stats = addStats(stats, delta);
     energy = clamp(energy + a.energy);
     log.push({ activity: a, tired, outcome, delta });
   }
@@ -120,14 +124,15 @@ export function isLocked(choice: Choice, stats: Stats): boolean {
   return (choice.need ?? []).some((n) => stats[n.k] < n.min);
 }
 
-export function choose(state: GameState, choiceId: Choice["id"]): GameState {
+/** opened: 능력치 대신 찾은 단서로 이미 열린 선택지일 때 true */
+export function choose(state: GameState, choiceId: Choice["id"], opened = false): GameState {
   const week = WEEKS[state.week - 1];
   const c = week?.choices.find((x) => x.id === choiceId);
   if (!week || !c) return state;
-  if (isLocked(c, state.stats)) return state;
+  if (!opened && isLocked(c, state.stats)) return state;
   return {
     ...state,
-    stats: add(state.stats, c.delta),
+    stats: addStats(state.stats, c.delta),
     flags: c.flag ? [...state.flags, c.flag] : state.flags,
     choices: [...state.choices, c.id],
     week: state.week + 1,
