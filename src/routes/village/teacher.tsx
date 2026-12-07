@@ -1,7 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
 import { Eye } from "@/village/parts";
+import {
+  closeRoom,
+  fetchTally,
+  loadRoom,
+  ONLINE,
+  openRoom,
+  type LiveTally,
+  type Room,
+} from "@/village/room";
 import { CHOICES, QUESTIONS, REASON_IDS, REASONS, type Choice } from "@/village/story";
 import {
   add,
@@ -23,6 +33,7 @@ export const Route = createFileRoute("/village/teacher")({
 });
 
 const SIDES: Choice[] = ["open", "closed"];
+const POLL_MS = 3000;
 
 function Bar({ label, counts }: { label: string; counts: Counts }) {
   return (
@@ -44,31 +55,116 @@ function Bar({ label, counts }: { label: string; counts: Counts }) {
   );
 }
 
+type LinkState = "ok" | "lost" | "gone";
+
+function useLive(room: Room | null) {
+  const [live, setLive] = useState<LiveTally | null>(null);
+  const [link, setLink] = useState<LinkState>("ok");
+  useEffect(() => {
+    setLive(null);
+    setLink("ok");
+    if (!room) return;
+    let off = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      if (!document.hidden) {
+        try {
+          const t = await fetchTally(room);
+          if (off) return;
+          if (!t) return setLink("gone");
+          setLive(t);
+          setLink("ok");
+        } catch {
+          if (off) return;
+          setLink("lost");
+        }
+      }
+      timer = setTimeout(tick, POLL_MS);
+    };
+    void tick();
+    return () => {
+      off = true;
+      clearTimeout(timer);
+    };
+  }, [room]);
+  return { live, link };
+}
+
+function RoomSign({ room, link }: { room: Room; link: LinkState }) {
+  const [qr, setQr] = useState("");
+  const url = `${window.location.origin}/village?c=${room.code}`;
+  useEffect(() => {
+    QRCode.toDataURL(url, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
+  }, [url]);
+  return (
+    <section className="bt-room">
+      {qr && <img src={qr} alt="학생 화면으로 가는 QR 코드" />}
+      <div>
+        <h2>수업 코드</h2>
+        <strong>
+          {room.code.slice(0, 3)} {room.code.slice(3)}
+        </strong>
+        <p>QR을 찍거나, 학생 화면에서 숫자를 넣으면 들어옵니다.</p>
+        <p role="status">
+          {link === "lost" && "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다."}
+          {link === "gone" && "지워진 수업입니다. 새 수업을 열어 주세요."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function Teacher() {
-  const [tally, setTally] = useState<Tally>(emptyTally);
+  const [hand, setHand] = useState<Tally>(emptyTally);
+  const [room, setRoom] = useState<Room | null>(null);
   const [round, setRound] = useState<keyof Tally>("before");
   const [q, setQ] = useState(0);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { live, link } = useLive(room);
 
   useEffect(() => {
     try {
-      setTally(parseTally(localStorage.getItem(TALLY_KEY)));
+      setHand(parseTally(localStorage.getItem(TALLY_KEY)));
     } catch {
       // 저장이 막힌 브라우저
     }
+    if (ONLINE) setRoom(loadRoom());
   }, []);
   const save = (t: Tally) => {
-    setTally(t);
+    setHand(t);
     try {
       localStorage.setItem(TALLY_KEY, JSON.stringify(t));
     } catch {
       // 저장이 막혀도 이 화면에서는 셀 수 있다
     }
   };
-  const reset = () => {
+
+  const open = async () => {
+    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업의 결과는 다시 볼 수 없어요."))
+      return;
+    setBusy(true);
+    setMsg("");
+    try {
+      setRoom(await openRoom());
+      setRound("before");
+    } catch {
+      setMsg("수업을 열지 못했습니다. 인터넷을 확인하거나 손들기로 세어 주세요.");
+    }
+    setBusy(false);
+  };
+  const toHand = () => {
+    if (!window.confirm("손들기로 바꿀까요? 이 수업의 결과는 다시 볼 수 없어요.")) return;
+    closeRoom();
+    setRoom(null);
+  };
+  const resetHand = () => {
     if (!window.confirm("센 숫자를 모두 지울까요? 되돌릴 수 없어요.")) return;
     save(emptyTally());
     setRound("before");
   };
+
+  const tally: Tally = room ? (live ?? emptyTally()) : hand;
 
   return (
     <main className="bt">
@@ -81,13 +177,25 @@ function Teacher() {
           <button aria-pressed={round === "after"} onClick={() => setRound("after")}>
             토론 후
           </button>
-          <button onClick={reset}>새 수업</button>
+          {ONLINE && (
+            <button onClick={open} disabled={busy}>
+              {busy ? "여는 중" : room ? "새 코드" : "수업 코드 만들기"}
+            </button>
+          )}
+          {room ? (
+            <button onClick={toHand}>손들기로 세기</button>
+          ) : (
+            <button onClick={resetHand}>숫자 지우기</button>
+          )}
           <Link to="/village">학생 화면</Link>
         </div>
       </header>
+      {msg && <p role="alert">{msg}</p>}
+      {room && <RoomSign room={room} link={link} />}
 
       <Bar label="토론 전" counts={tally.before} />
       {round === "after" && <Bar label="토론 후" counts={tally.after} />}
+      {round === "after" && live && <p className="bt-moved">선택을 바꾼 사람 {live.moved}명</p>}
 
       <div className="bt-cols">
         {SIDES.map((s) => (
@@ -99,20 +207,24 @@ function Teacher() {
             {REASON_IDS.filter((r) => REASONS[r].side === s).map((r) => (
               <div className="bt-reason" key={r}>
                 <span>{REASONS[r].label}</span>
-                <button
-                  aria-label={`${REASONS[r].label}: 한 명 빼기`}
-                  disabled={!tally[round][r]}
-                  onClick={() => save(add(tally, round, r, -1))}
-                >
-                  −
-                </button>
+                {!room && (
+                  <button
+                    aria-label={`${REASONS[r].label}: 한 명 빼기`}
+                    disabled={!tally[round][r]}
+                    onClick={() => save(add(tally, round, r, -1))}
+                  >
+                    −
+                  </button>
+                )}
                 <output>{tally[round][r]}</output>
-                <button
-                  aria-label={`${REASONS[r].label}: 한 명 더하기`}
-                  onClick={() => save(add(tally, round, r, 1))}
-                >
-                  +
-                </button>
+                {!room && (
+                  <button
+                    aria-label={`${REASONS[r].label}: 한 명 더하기`}
+                    onClick={() => save(add(tally, round, r, 1))}
+                  >
+                    +
+                  </button>
+                )}
               </div>
             ))}
           </section>
@@ -131,16 +243,23 @@ function Teacher() {
         <summary>40분 수업 흐름</summary>
         <ol>
           <li>15분: 각자 마을을 걸으며 이야기를 듣고, 정하고, 아침 마을을 둘러봅니다.</li>
-          <li>5분: 까닭을 하나씩 읽으며 손을 들게 하고 +를 눌러 셉니다.</li>
+          <li>
+            5분: 까닭을 하나씩 함께 읽습니다. 수업 코드를 쓰면 숫자가 저절로 올라가고, 쓰지 않으면
+            손을 들게 하고 +를 눌러 셉니다.
+          </li>
           <li>
             15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 어느 쪽도 정답이라고 말하지 않습니다.
           </li>
           <li>
-            5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 한 번 더
-            셉니다.
+            5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께
+            봅니다.
           </li>
         </ol>
-        <p>학생의 이름이나 답은 전송되지 않습니다. 센 숫자는 이 기기에만 남습니다.</p>
+        <p>
+          {ONLINE
+            ? "수업 코드를 쓰면 기기 한 대가 한 표입니다. 이름은 받지 않고, 임의로 만든 기기 번호와 고른 답만 저장합니다. 30일이 지난 수업은 다음 수업을 열 때 지웁니다."
+            : "학생의 이름이나 답은 전송되지 않습니다. 센 숫자는 이 기기에만 남습니다."}
+        </p>
       </details>
     </main>
   );

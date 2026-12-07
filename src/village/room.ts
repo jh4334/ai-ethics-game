@@ -1,0 +1,137 @@
+import type { Answer } from "./state";
+import { emptyTally, type Tally } from "./tally";
+import { REASON_IDS } from "./story";
+
+/**
+ * 수업 코드로 답을 모으는 통신. DB 함수는 docs/village-db.sql 에 있다.
+ * Lovable Cloud 를 켜면 아래 두 환경 변수가 생긴다. 없으면 손들기로만 센다.
+ */
+const URL_BASE = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+const KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+export const ONLINE = Boolean(URL_BASE && KEY);
+
+const CHAPTER = 1;
+
+async function rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  if (!URL_BASE || !KEY) throw new Error("DB가 연결되지 않았다");
+  const res = await fetch(`${URL_BASE}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`${fn}: ${res.status}`);
+  return res.json();
+}
+
+const read = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+};
+const write = (key: string, value: unknown) => {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 저장이 막힌 브라우저에서는 새로고침하면 코드를 다시 넣는다
+  }
+};
+
+export const cleanCode = (s: string) => s.replace(/\D/g, "").slice(0, 6);
+const isCode = (s: unknown): s is string => typeof s === "string" && /^\d{6}$/.test(s);
+
+// ── 학생 ──
+
+export interface Seat {
+  code: string;
+  device: string;
+  at: number;
+}
+const SEAT_KEY = "blink-village-seat";
+const DAY = 24 * 60 * 60 * 1000;
+
+/** 어제 들어간 수업에 오늘 답을 보내지 않도록 하루가 지나면 잊는다. */
+export function parseSeat(v: unknown, now: number): Seat | null {
+  const s = v as Seat | null;
+  return s && isCode(s.code) && typeof s.device === "string" && now - s.at < DAY ? s : null;
+}
+export const loadSeat = () => parseSeat(read(SEAT_KEY), Date.now());
+/** 기기 번호는 남겨 둔다. 같은 수업에 다시 들어왔을 때 두 표가 되지 않는다. */
+export const leaveSeat = () => write(SEAT_KEY, { ...(read(SEAT_KEY) as Seat | null), at: 0 });
+
+/** 없는 코드면 null */
+export async function join(code: string): Promise<{ seat: Seat; fresh: boolean } | null> {
+  if (!isCode(code) || (await rpc("village_exists", { p_code: code })) !== true) return null;
+  const old = read(SEAT_KEY) as Seat | null;
+  const fresh = old?.code !== code || typeof old.device !== "string";
+  const seat = { code, device: fresh ? crypto.randomUUID() : old.device, at: Date.now() };
+  write(SEAT_KEY, seat);
+  return { seat, fresh };
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** 토론 전 답, 토론 후 답을 순서대로 보낸다. 여러 번 보내도 결과가 같다. 없는 수업이면 false. */
+export function send(seat: Seat, first: Answer, last: Answer | undefined) {
+  const run = async () => {
+    for (const [round, a] of [
+      ["before", first],
+      ["after", last],
+    ] as const) {
+      if (!a) continue;
+      const ok = await rpc("village_vote", {
+        p_code: seat.code,
+        p_chapter: CHAPTER,
+        p_round: round,
+        p_device: seat.device,
+        p_choice: a.choice,
+        p_reason: a.reason,
+      });
+      if (ok !== true) return false;
+    }
+    return true;
+  };
+  const result = queue.then(run, run);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+// ── 선생님 ──
+
+export interface Room {
+  code: string;
+  key: string;
+}
+export interface LiveTally extends Tally {
+  moved: number;
+}
+const ROOM_KEY = "blink-village-room";
+
+export function loadRoom(): Room | null {
+  const r = read(ROOM_KEY) as Room | null;
+  return r && isCode(r.code) && typeof r.key === "string" ? r : null;
+}
+export const closeRoom = () => write(ROOM_KEY, null);
+
+export async function openRoom(): Promise<Room> {
+  const r = (await rpc("village_open")) as Room;
+  if (!isCode(r?.code) || !r.key) throw new Error("수업 코드를 받지 못했다");
+  const room = { code: r.code, key: r.key };
+  write(ROOM_KEY, room);
+  return room;
+}
+
+/** 30일이 지나 지워진 수업이면 null */
+export function parseLive(v: unknown): LiveTally | null {
+  if (!v) return null;
+  const raw = v as Record<"before" | "after", Record<string, number>> & { moved: number };
+  const t = emptyTally();
+  for (const round of ["before", "after"] as const)
+    for (const r of REASON_IDS) t[round][r] = Number(raw[round]?.[r] ?? 0);
+  return { ...t, moved: Number(raw.moved ?? 0) };
+}
+export const fetchTally = async (room: Room) =>
+  parseLive(await rpc("village_tally", { p_code: room.code, p_key: room.key, p_chapter: CHAPTER }));

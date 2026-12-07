@@ -95,12 +95,14 @@ function afterword(first: Answer, last: Answer) {
 export function Card({
   first,
   last,
+  note,
   onAgain,
   onWalk,
   onTitle,
 }: {
   first: Answer;
   last: Answer | undefined;
+  note: string;
   onAgain: () => void;
   onWalk: () => void;
   onTitle: () => void;
@@ -141,6 +143,11 @@ export function Card({
           </div>
           <p>이제 친구들과 이야기할 시간. 나와 다르게 고른 친구에게 까닭을 물어보자.</p>
         </>
+      )}
+      {note && (
+        <p className="bv-note" role="status">
+          {note}
+        </p>
       )}
       <div className="bv-row">
         {last ? (
