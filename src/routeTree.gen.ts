@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiEthicsGameRouteImport } from './routes/ai-ethics-game'
 import { Route as HaruIndexRouteImport } from './routes/haru/index'
 import { Route as HaruPuzzleRouteImport } from './routes/haru/puzzle'
+import { Route as HaruStampRouteImport } from './routes/haru/stamp'
 import { Route as HaruTeacherRouteImport } from './routes/haru/teacher'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const HaruPuzzleRoute = HaruPuzzleRouteImport.update({
   path: '/haru/puzzle',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HaruStampRoute = HaruStampRouteImport.update({
+  id: '/haru/stamp',
+  path: '/haru/stamp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HaruTeacherRoute = HaruTeacherRouteImport.update({
   id: '/haru/teacher',
   path: '/haru/teacher',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
   '/haru/puzzle': typeof HaruPuzzleRoute
+  '/haru/stamp': typeof HaruStampRoute
   '/haru/teacher': typeof HaruTeacherRoute
   '/haru/': typeof HaruIndexRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
   '/haru/puzzle': typeof HaruPuzzleRoute
+  '/haru/stamp': typeof HaruStampRoute
   '/haru/teacher': typeof HaruTeacherRoute
   '/haru': typeof HaruIndexRoute
 }
@@ -60,20 +68,33 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
   '/haru/puzzle': typeof HaruPuzzleRoute
+  '/haru/stamp': typeof HaruStampRoute
   '/haru/teacher': typeof HaruTeacherRoute
   '/haru/': typeof HaruIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/ai-ethics-game' | '/haru/puzzle' | '/haru/teacher' | '/haru/'
+    | '/'
+    | '/ai-ethics-game'
+    | '/haru/puzzle'
+    | '/haru/stamp'
+    | '/haru/teacher'
+    | '/haru/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ai-ethics-game' | '/haru/puzzle' | '/haru/teacher' | '/haru'
+  to:
+    | '/'
+    | '/ai-ethics-game'
+    | '/haru/puzzle'
+    | '/haru/stamp'
+    | '/haru/teacher'
+    | '/haru'
   id:
     | '__root__'
     | '/'
     | '/ai-ethics-game'
     | '/haru/puzzle'
+    | '/haru/stamp'
     | '/haru/teacher'
     | '/haru/'
   fileRoutesById: FileRoutesById
@@ -82,6 +103,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiEthicsGameRoute: typeof AiEthicsGameRoute
   HaruPuzzleRoute: typeof HaruPuzzleRoute
+  HaruStampRoute: typeof HaruStampRoute
   HaruTeacherRoute: typeof HaruTeacherRoute
   HaruIndexRoute: typeof HaruIndexRoute
 }
@@ -116,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HaruPuzzleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/haru/stamp': {
+      id: '/haru/stamp'
+      path: '/haru/stamp'
+      fullPath: '/haru/stamp'
+      preLoaderRoute: typeof HaruStampRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/haru/teacher': {
       id: '/haru/teacher'
       path: '/haru/teacher'
@@ -130,6 +159,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiEthicsGameRoute: AiEthicsGameRoute,
   HaruPuzzleRoute: HaruPuzzleRoute,
+  HaruStampRoute: HaruStampRoute,
   HaruTeacherRoute: HaruTeacherRoute,
   HaruIndexRoute: HaruIndexRoute,
 }
