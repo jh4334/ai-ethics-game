@@ -162,6 +162,7 @@
 }
 .haru .actor.right {
   right: 2%;
+  bottom: 100px; /* 상반신 그림의 아래 끝을 대사창 뒤로 숨긴다 */
   height: 450px;
   filter: drop-shadow(0 12px 10px #1a214055);
 }
