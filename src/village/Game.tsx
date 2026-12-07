@@ -1,0 +1,520 @@
+import { Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+
+import { drawFrame, renderGround, type Dir } from "./draw";
+import {
+  blocked,
+  center,
+  findPath,
+  KEEPER_POS,
+  MH,
+  MW,
+  NPCS,
+  SCENE_AT,
+  START,
+  TILE,
+  toTile,
+  type Pt,
+} from "./map";
+import { Card, Eye, Talk } from "./parts";
+import {
+  allSeen,
+  decide,
+  hear,
+  newProgress,
+  parseProgress,
+  readiness,
+  reasonsFor,
+  SAVE_KEY,
+  see,
+  startDiscuss,
+  type Progress,
+} from "./state";
+import {
+  CHOICES,
+  INTRO,
+  KEEPER,
+  MORNING,
+  NIGHT,
+  NPC_NAMES,
+  NPC_TALK,
+  REASON_IDS,
+  REASONS,
+  SCENE_IDS,
+  type Choice,
+  type Line,
+  type NpcId,
+} from "./story";
+
+type Ui =
+  | { kind: "title" | "walk" | "choose" | "notes" | "card" }
+  | { kind: "talk"; lines: Line[]; next: () => void }
+  | { kind: "reason" | "night"; choice: Choice };
+type Spot = NpcId | "keeper";
+
+const KEYS: Record<string, Dir> = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+};
+const VEC: Record<Dir, Pt> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+const SPEED = 82;
+const REACH = 36;
+const NPC_IDS = Object.keys(NPCS) as NpcId[];
+const SPOTS: Spot[] = ["keeper", ...NPC_IDS];
+const spotPos = (s: Spot): Pt =>
+  s === "keeper" ? { x: (KEEPER_POS.x + 1) * TILE, y: KEEPER_POS.y * TILE + 9 } : center(NPCS[s]);
+const far = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+const facing = (from: Pt, to: Pt): Dir => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+};
+const canStand = (x: number, y: number) =>
+  [-5, 5].every((dx) =>
+    [-3, 3].every((dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE))),
+  );
+const readSave = () => {
+  try {
+    return parseProgress(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return null;
+  }
+};
+
+export function Game() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [ui, setUi] = useState<Ui>({ kind: "title" });
+  const [prog, setProg] = useState<Progress>(newProgress);
+  const [saved, setSaved] = useState<Progress | null>(null);
+  const [sound, setSound] = useState(true);
+  const world = useRef({
+    pos: center(START),
+    dir: "down" as Dir,
+    keys: [] as Dir[],
+    path: [] as Pt[],
+    goal: null as Spot | null,
+    cam: { x: 0, y: 0 },
+    scale: 3,
+  });
+  const audio = useRef<AudioContext | null>(null);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+
+  useEffect(() => setSaved(readSave()), []);
+
+  const update = (p: Progress) => {
+    setProg(p);
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(p));
+    } catch {
+      // 저장이 막힌 브라우저에서도 게임은 계속된다
+    }
+  };
+
+  const beep = useCallback((freq: number, len = 0.06) => {
+    if (!soundRef.current) return;
+    try {
+      const a = (audio.current ??= new AudioContext());
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = "triangle";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.06, a.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + len);
+      o.connect(g).connect(a.destination);
+      o.start();
+      o.stop(a.currentTime + len);
+    } catch {
+      // 소리를 못 내는 기기
+    }
+  }, []);
+  const blip = useCallback(() => beep(330 + Math.random() * 60, 0.03), [beep]);
+
+  const walk = () => setUi({ kind: "walk" });
+  const talk = (lines: Line[], next: () => void = walk) => setUi({ kind: "talk", lines, next });
+  const toStart = (dir: Dir) =>
+    Object.assign(world.current, { pos: center(START), dir, path: [], goal: null, keys: [] });
+
+  const meetKeeper = () => {
+    const say = (text: string, next?: () => void) => talk([{ who: "깜박", text }], next);
+    if (prog.phase === "gather") {
+      const r = readiness(prog);
+      if (r === "more") say(KEEPER.needMore);
+      else if (r === "other") say(KEEPER.needOther);
+      else
+        talk(
+          KEEPER.ready.map((text) => ({ who: "깜박", text })),
+          () => setUi({ kind: "choose" }),
+        );
+    } else if (prog.phase === "morning") {
+      if (!allSeen(prog)) say(KEEPER.morning);
+      else
+        say(KEEPER.morningDone, () => {
+          update(startDiscuss(prog));
+          setUi({ kind: "card" });
+        });
+    } else setUi({ kind: "card" });
+  };
+
+  const interact = (s: Spot) => {
+    beep(520);
+    world.current.keys = [];
+    if (s === "keeper") return meetKeeper();
+    const who = NPC_NAMES[s];
+    const n = NPC_TALK[s];
+    if (prog.phase === "gather") {
+      if (prog.heard.includes(n.reason)) return talk([{ who, text: n.again }]);
+      return talk(
+        [
+          ...n.lines.map((text) => ({ who, text })),
+          { text: `들은 이야기에 적었다.\n“${REASONS[n.reason].label}”` },
+        ],
+        () => {
+          update(hear(prog, s));
+          beep(780, 0.18);
+          walk();
+        },
+      );
+    }
+    const id = SCENE_IDS.find((x) => SCENE_AT[x] === NPCS[s]);
+    if (!id || !prog.first) return talk([{ who, text: n.again }]);
+    const sc = MORNING[prog.first.choice][id];
+    const mark = sc.kind === "kept" ? "지킨 것" : "내준 것";
+    talk(
+      [...sc.lines.map((text) => ({ who: sc.who, text })), { text: `${mark}: ${sc.note}` }],
+      () => {
+        update(see(prog, id));
+        walk();
+      },
+    );
+  };
+
+  // 루프는 한 번만 걸고, 매 프레임 최신 상태를 여기서 읽는다
+  const live = useRef({ ui, prog, interact });
+  live.current = { ui, prog, interact };
+
+  useEffect(() => {
+    const cv = canvas.current;
+    const c = cv?.getContext("2d");
+    if (!cv || !c) return;
+    const base = renderGround();
+    const w = world.current;
+    const resize = () => {
+      w.scale = Math.max(2, Math.round(Math.min(cv.clientWidth / 300, cv.clientHeight / 215)));
+      cv.width = Math.ceil(cv.clientWidth / w.scale);
+      cv.height = Math.ceil(cv.clientHeight / w.scale);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(cv);
+
+    /** 움직였으면 true */
+    const move = (d: number): boolean => {
+      const held = w.keys.at(-1);
+      if (held) {
+        w.path = [];
+        w.goal = null;
+        w.dir = held;
+        const vx = w.keys.reduce((n, k) => n + VEC[k].x, 0);
+        const vy = w.keys.reduce((n, k) => n + VEC[k].y, 0);
+        const len = Math.hypot(vx, vy) || 1;
+        const nx = w.pos.x + (vx / len) * d;
+        const ny = w.pos.y + (vy / len) * d;
+        if (canStand(nx, w.pos.y)) w.pos = { x: nx, y: w.pos.y };
+        if (canStand(w.pos.x, ny)) w.pos = { x: w.pos.x, y: ny };
+        return vx !== 0 || vy !== 0;
+      }
+      const next = w.path[0];
+      if (next) {
+        const to = center(next);
+        const dist = far(w.pos, to);
+        if (dist > 1) w.dir = facing(w.pos, to);
+        if (dist <= d) {
+          w.pos = to;
+          w.path = w.path.slice(1);
+        } else
+          w.pos = {
+            x: w.pos.x + ((to.x - w.pos.x) / dist) * d,
+            y: w.pos.y + ((to.y - w.pos.y) / dist) * d,
+          };
+        return true;
+      }
+      if (w.goal) {
+        const g = w.goal;
+        w.goal = null;
+        if (far(spotPos(g), w.pos) < REACH) {
+          w.dir = facing(w.pos, spotPos(g));
+          live.current.interact(g);
+        }
+      }
+      return false;
+    };
+
+    const clampCam = (v: number, view: number, size: number) =>
+      Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    let raf = 0;
+    let last = performance.now();
+    let walked = 0;
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+      last = now;
+      const moving = live.current.ui.kind === "walk" && move(SPEED * dt);
+      walked = moving ? walked + dt : 0;
+      w.cam = {
+        x: clampCam(w.pos.x - cv.width / 2, cv.width, MW * TILE),
+        y: clampCam(w.pos.y - 12 - cv.height / 2, cv.height, MH * TILE),
+      };
+      const { ui: u, prog: p } = live.current;
+      const morning = p.phase !== "gather";
+      const walking = u.kind === "walk";
+      const marks = morning
+        ? SCENE_IDS.filter((s) => p.phase === "morning" && !p.seen.includes(s)).map(
+            (s) => SCENE_AT[s],
+          )
+        : NPC_IDS.filter((n) => !p.heard.includes(NPC_TALK[n].reason)).map((n) => NPCS[n]);
+      drawFrame(c, base, {
+        cam: w.cam,
+        w: cv.width,
+        h: cv.height,
+        t: now / 1000,
+        player: w.pos,
+        dir: w.dir,
+        step: moving ? 1 + (Math.floor(walked * 7) % 2) : 0,
+        // 마을은 처음 정한 밤의 결과 그대로다
+        eyes: p.first?.choice ?? null,
+        morning,
+        hillEmpty: morning && p.first?.choice === "open",
+        marks: walking ? marks : [],
+        keeperMark:
+          walking && (morning ? p.phase !== "morning" || allSeen(p) : readiness(p) === "ready"),
+        target: w.path.at(-1) ?? null,
+      });
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+
+    const down = (e: KeyboardEvent) => {
+      if (live.current.ui.kind !== "walk") return;
+      const k = KEYS[e.code];
+      if (k) {
+        e.preventDefault();
+        if (!w.keys.includes(k)) w.keys.push(k);
+        return;
+      }
+      if (!["Space", "Enter", "KeyZ"].includes(e.code) || e.repeat) return;
+      if (e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      const near = [...SPOTS].sort((a, b) => far(spotPos(a), w.pos) - far(spotPos(b), w.pos))[0];
+      if (near && far(spotPos(near), w.pos) < REACH) live.current.interact(near);
+    };
+    const up = (e: KeyboardEvent) => {
+      w.keys = w.keys.filter((k) => k !== KEYS[e.code]);
+    };
+    const blur = () => {
+      w.keys = [];
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+
+  const tap = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (ui.kind !== "walk") return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const box = e.currentTarget.getBoundingClientRect();
+    const w = world.current;
+    const x = (e.clientX - box.left) / w.scale + w.cam.x;
+    const y = (e.clientY - box.top) / w.scale + w.cam.y;
+    const hit = SPOTS.find((s) => {
+      const q = spotPos(s);
+      const [half, tall] = s === "keeper" ? [20, 84] : [14, 44];
+      return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
+    });
+    const goal = !hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit];
+    w.path = findPath(toTile(w.pos), goal);
+    w.goal = hit ?? null;
+  };
+
+  const start = (p: Progress) => {
+    toStart("up");
+    update(p);
+    if (p.phase === "gather" && !p.heard.length) talk(INTRO);
+    else if (p.phase === "discuss" || p.phase === "done") setUi({ kind: "card" });
+    else walk();
+  };
+
+  const objective = {
+    gather: readiness(prog) === "ready" ? "광장의 깜박에게 가서 정하기" : "마을 사람들 이야기 듣기",
+    morning: allSeen(prog)
+      ? "광장의 깜박에게 돌아가기"
+      : `달라진 마을 둘러보기 ${prog.seen.length}/${SCENE_IDS.length}`,
+    discuss: "친구들과 이야기한 뒤 깜박에게 가기",
+    done: "깜박에게 가면 내 기록을 볼 수 있다",
+  }[prog.phase];
+
+  return (
+    <main className="bv">
+      <canvas
+        ref={canvas}
+        className="bv-canvas"
+        onPointerDown={tap}
+        aria-label="깜박마을 지도. 가고 싶은 곳이나 사람을 누르면 걸어간다."
+      />
+      {ui.kind !== "title" && ui.kind !== "night" && (
+        <header className="bv-hud">
+          <p>{objective}</p>
+          <div>
+            <button onClick={() => setUi({ kind: "notes" })} disabled={ui.kind !== "walk"}>
+              들은 이야기 {prog.heard.length}/{REASON_IDS.length}
+            </button>
+            <button onClick={() => setSound(!sound)}>소리 {sound ? "끄기" : "켜기"}</button>
+          </div>
+        </header>
+      )}
+
+      {ui.kind === "title" && (
+        <section className="bv-title">
+          <h1>깜박마을</h1>
+          <p>1장. 등불의 눈</p>
+          <div className="bv-row">
+            {saved && (
+              <button className="bv-main" onClick={() => start(saved)}>
+                이어서 하기
+              </button>
+            )}
+            <button className={saved ? "" : "bv-main"} onClick={() => start(newProgress())}>
+              {saved ? "처음부터" : "마을로 들어가기"}
+            </button>
+          </div>
+          <small>가고 싶은 곳을 누르면 걸어가요. 키보드는 방향키와 스페이스.</small>
+          <Link to="/village/teacher">선생님 화면</Link>
+        </section>
+      )}
+
+      {ui.kind === "talk" && (
+        <Talk key={ui.lines[0]?.text} lines={ui.lines} onDone={ui.next} blip={blip} />
+      )}
+
+      {ui.kind === "choose" && (
+        <section className="bv-panel" role="dialog" aria-label="선택">
+          <h2>
+            {prog.phase === "gather"
+              ? "오늘 밤, 깜박에게 뭐라고 할까?"
+              : "친구들 이야기를 듣고 난 지금은?"}
+          </h2>
+          <div className="bv-two">
+            {(["open", "closed"] as const).map((id) => (
+              <button key={id} onClick={() => setUi({ kind: "reason", choice: id })}>
+                <Eye choice={id} />
+                <strong>{CHOICES[id].title}</strong>
+                <span>{CHOICES[id].detail}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            className="bv-back"
+            onClick={() => (prog.phase === "gather" ? walk() : setUi({ kind: "card" }))}
+          >
+            {prog.phase === "gather" ? "조금 더 듣고 올게" : "돌아가기"}
+          </button>
+        </section>
+      )}
+
+      {ui.kind === "reason" && (
+        <section className="bv-panel" role="dialog" aria-label="까닭 고르기">
+          <h2>
+            “{CHOICES[ui.choice].title}”
+            <br />
+            가장 큰 까닭은?
+          </h2>
+          <div className="bv-list">
+            {reasonsFor(prog, ui.choice).map((r) => (
+              <button
+                key={r}
+                onClick={() => {
+                  const { choice } = ui;
+                  const first = prog.phase === "gather";
+                  update(decide(prog, { choice, reason: r }));
+                  beep(220, 0.5);
+                  setUi(first ? { kind: "night", choice } : { kind: "card" });
+                }}
+              >
+                <strong>{REASONS[r].label}</strong>
+                <span>{NPC_NAMES[REASONS[r].from]}의 이야기</span>
+              </button>
+            ))}
+          </div>
+          <button className="bv-back" onClick={() => setUi({ kind: "choose" })}>
+            다시 생각하기
+          </button>
+        </section>
+      )}
+
+      {ui.kind === "night" && (
+        <button
+          className="bv-night"
+          autoFocus
+          onClick={() => {
+            toStart("down");
+            talk([{ who: "깜박", text: KEEPER.morning }]);
+          }}
+        >
+          <Eye choice={ui.choice} />
+          {NIGHT[ui.choice].map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+          <em>누르면 아침이 온다</em>
+        </button>
+      )}
+
+      {ui.kind === "notes" && (
+        <section className="bv-panel" role="dialog" aria-label="들은 이야기">
+          <h2>들은 이야기</h2>
+          {prog.heard.length === 0 && <p>아직 없다. 머리 위에 점 세 개가 뜬 사람을 찾아가 보자.</p>}
+          <ul>
+            {prog.heard.map((r) => (
+              <li key={r}>
+                <strong>{REASONS[r].label}</strong>
+                <span>{NPC_NAMES[REASONS[r].from]}</span>
+              </li>
+            ))}
+          </ul>
+          <button className="bv-main" autoFocus onClick={walk}>
+            마을로 돌아가기
+          </button>
+        </section>
+      )}
+
+      {ui.kind === "card" && prog.first && (
+        <Card
+          first={prog.first}
+          last={prog.last}
+          onAgain={() => setUi({ kind: "choose" })}
+          onWalk={walk}
+          onTitle={() => {
+            setSaved(prog);
+            setUi({ kind: "title" });
+          }}
+        />
+      )}
+    </main>
+  );
+}

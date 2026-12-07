@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import { blocked, findPath, KEEPER_POS, NPCS, START } from "@/village/map";
+import {
+  allSeen,
+  decide,
+  hear,
+  ledger,
+  newProgress,
+  parseProgress,
+  readiness,
+  reasonsFor,
+  see,
+  startDiscuss,
+} from "@/village/state";
+import { MORNING, REASON_IDS, REASONS, SCENE_IDS, type Choice, type NpcId } from "@/village/story";
+import { add, emptyTally, parseTally, sideTotal } from "@/village/tally";
+
+const SIDES: Choice[] = ["open", "closed"];
+const listen = (...n: NpcId[]) => n.reduce(hear, newProgress());
+
+describe("깜박마을: 정답이 없도록 양쪽 무게가 같다", () => {
+  it("까닭은 3:3, 아침의 결과는 지킨 것 2 : 내준 것 2", () => {
+    for (const s of SIDES) {
+      expect(REASON_IDS.filter((r) => REASONS[r].side === s)).toHaveLength(3);
+      expect(ledger(s).kept).toHaveLength(2);
+      expect(ledger(s).given).toHaveLength(2);
+    }
+  });
+  it("한쪽이 지킨 장면은 반대쪽에서 내준 장면이다", () => {
+    for (const id of SCENE_IDS) expect(MORNING.open[id].kind).not.toBe(MORNING.closed[id].kind);
+  });
+});
+
+describe("깜박마을: 진행", () => {
+  it("한쪽 이야기만 들으면 정할 수 없다", () => {
+    expect(readiness(listen("hansol"))).toBe("more");
+    const p = listen("hansol", "danchu", "gureum");
+    expect(readiness(p)).toBe("other");
+    expect(decide(p, { choice: "open", reason: "fast" })).toBe(p);
+  });
+
+  it.each(SIDES)("%s: 처음엔 들은 까닭만, 토론 뒤에는 모두 고를 수 있다", (side) => {
+    let p = listen("hansol", "danchu", "duru", "nuruk");
+    expect(reasonsFor(p, side)).toHaveLength(2);
+    expect(decide(p, { choice: "closed", reason: "hide" })).toBe(p);
+    p = decide(p, { choice: side, reason: reasonsFor(p, side)[0]! });
+    expect(p.phase).toBe("morning");
+    expect(startDiscuss(p)).toBe(p);
+    p = SCENE_IDS.reduce(see, p);
+    expect(allSeen(p)).toBe(true);
+    p = startDiscuss(p);
+    p = decide(p, { choice: "closed", reason: "hide" });
+    expect(p.phase).toBe("done");
+    expect(parseProgress(JSON.stringify(p))).toEqual(p);
+  });
+
+  it.each([
+    null,
+    "{",
+    "null",
+    '{"phase":"done","heard":[],"seen":[]}',
+    '{"phase":"gather","heard":["x"],"seen":[]}',
+  ])("깨진 저장은 버린다: %s", (raw) => expect(parseProgress(raw)).toBeNull());
+});
+
+describe("깜박마을: 지도", () => {
+  it("모든 사람과 깜박 바로 옆까지 걸어갈 수 있다", () => {
+    expect(blocked(START.x, START.y)).toBe(false);
+    for (const p of [...Object.values(NPCS), KEEPER_POS]) {
+      const end = findPath(START, p).at(-1)!;
+      expect(Math.abs(end.x - p.x) + Math.abs(end.y - p.y)).toBe(1);
+    }
+  });
+});
+
+describe("깜박마을: 선생님 집계", () => {
+  it("0 아래로 내려가지 않고, 깨진 저장은 0으로 연다", () => {
+    let t = add(emptyTally(), "before", "fast", 1);
+    t = add(add(t, "before", "wish", 1), "before", "hide", -1);
+    expect(sideTotal(t.before, "open")).toBe(2);
+    expect(sideTotal(t.before, "closed")).toBe(0);
+    expect(sideTotal(t.after, "open")).toBe(0);
+    expect(parseTally("{}")).toEqual(emptyTally());
+    expect(parseTally(JSON.stringify(t))).toEqual(t);
+  });
+});
