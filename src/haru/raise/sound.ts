@@ -3,7 +3,21 @@
  * 첫 클릭 전에는 브라우저가 소리를 막으므로 unlock()을 버튼 클릭에서 부른다.
  */
 export type Sfx =
-  "click" | "up" | "down" | "great" | "fail" | "event" | "tick" | "choose" | "ending" | "lock";
+  | "click"
+  | "up"
+  | "down"
+  | "great"
+  | "fail"
+  | "event"
+  | "tick"
+  | "choose"
+  | "ending"
+  | "lock"
+  | "heart"
+  | "stamp"
+  | "scan"
+  | "reveal"
+  | "voice";
 
 const MUTE_KEY = "haru-mute";
 let ctx: AudioContext | null = null;
@@ -63,6 +77,21 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = "
   o.stop(t + dur + 0.05);
 }
 
+/** 낮게 떨어지는 쿵 소리(심장, 도장) */
+function thump(start: number, from: number, to: number, dur: number, vol: number) {
+  if (!ctx || !master) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  const t = ctx.currentTime + start;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
 const N = (semi: number) => 440 * 2 ** ((semi - 9) / 12); // C4 기준 반음
 
 export function sfx(kind: Sfx) {
@@ -99,6 +128,26 @@ export function sfx(kind: Sfx) {
       break;
     case "lock":
       tone(N(2), 0, 0.12, "square", 0.08);
+      break;
+    case "heart":
+      thump(0, 110, 48, 0.16, 0.7);
+      thump(0.17, 90, 42, 0.18, 0.45);
+      break;
+    case "stamp":
+      thump(0, 190, 38, 0.34, 1);
+      tone(N(-5), 0, 0.07, "square", 0.22);
+      break;
+    case "scan":
+      [0, 1, 2, 3].forEach((i) => tone(N(26 + (i % 2) * 5), i * 0.12, 0.06, "sine", 0.07));
+      break;
+    case "reveal":
+      [0, 7, 12, 16, 19].forEach((s, i) => tone(N(s), i * 0.11, 1.6, "sine", 0.14));
+      break;
+    case "voice": // 또박또박한 가짜 목소리
+      [0, 0, 3, 2, 5, 3, 0, -2].forEach((s, i) => {
+        tone(N(s), i * 0.3, 0.24, "sawtooth", 0.09);
+        tone(N(s + 19), i * 0.3, 0.2, "square", 0.02);
+      });
       break;
     case "ending":
       [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(N(s + 12), i * 0.12, 0.8, "sine", 0.16));

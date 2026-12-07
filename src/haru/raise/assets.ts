@@ -1,3 +1,5 @@
+import type { Face, MinseoFace } from "./story";
+
 /** 게임 그림 경로. 그림은 public/haru/ 에 있고, agy(Gemini 4 Neon)로 생성한 뒤 줄여서 넣었다. */
 const p = (name: string) => `/haru/${name}.jpg`;
 
@@ -35,4 +37,13 @@ export const ENDING_ART: Record<string, string> = {
   liar: p("end_liar"),
   clumsy: p("end_clumsy"),
   growing: p("end_growing"),
+};
+
+/** 배경을 지운 전신 그림(webp) */
+const cut = (name: string) => `/haru/${name}.webp`;
+export const bodySrc = (face: Face) => cut(`body_dot_${face}`);
+export const MINSEO: Record<MinseoFace, string> = {
+  uneasy: cut("minseo_uneasy"),
+  hurt: cut("minseo_hurt"),
+  relieved: cut("minseo_relieved"),
 };

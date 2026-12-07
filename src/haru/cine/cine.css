@@ -1,0 +1,1007 @@
+/* 2~6주차 장면. --p = 꾹 누른 정도(0~1). 화면은 이 값 하나로 움직인다. */
+.haru .cine {
+  --blue: #7cc7ff;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #060a18;
+  color: #fff8e6;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.haru .st-bg {
+  position: absolute;
+  inset: -6%;
+  background: 72% 60% / cover;
+  transition:
+    filter 0.9s,
+    transform 1.2s;
+}
+.haru .st-layer {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0 40px #060a18; /* 흔들릴 때 가장자리가 비지 않게 */
+}
+.haru .st-bg.festival {
+  background-image: url("/haru/bg_festival.jpg");
+}
+.haru .st-bg.hall {
+  background-image: url("/haru/bg_hallway.jpg");
+  filter: brightness(0.5) blur(5px);
+}
+.haru .st-bg.studio {
+  background-image: url("/haru/bg_broadcast.jpg");
+  filter: brightness(0.32) blur(6px);
+}
+.haru .st-bg.room {
+  background-image: url("/haru/bg_classroom.jpg");
+}
+.haru .st-bg.white {
+  background-image: url("/haru/bg_whiteroom.jpg");
+  background-position: 40% 40%;
+}
+.haru .st-bg.push {
+  animation: st-push 14s ease-out both;
+}
+@keyframes st-push {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.22);
+  }
+}
+.haru .doteye .st-bg {
+  filter: grayscale(1) brightness(0.42) sepia(1) hue-rotate(175deg) saturate(3.2) blur(5px);
+  transform: scale(1.3);
+}
+.haru .ph-mid .st-bg.festival,
+.haru .ph-choose2 .st-bg.festival,
+.haru .ph-after .st-layer:not(.doteye) .st-bg.festival {
+  filter: blur(3px);
+  transform: scale(1.3);
+}
+.haru .st-lines {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, #7cc7ff12 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 50% 45%, transparent 35%, #030817cc 95%);
+}
+
+/* 사람 */
+.haru .st-person {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  height: min(68vh, 120vw);
+  transform: translateX(-50%) scale(calc(1 + var(--p) * 0.22));
+  transform-origin: 50% 35%;
+  animation: st-arrive 0.5s ease-out both;
+}
+@keyframes st-arrive {
+  from {
+    opacity: 0;
+    translate: 60px 0;
+  }
+}
+.haru .st-person img {
+  height: 100%;
+  display: block;
+}
+.haru .st-person .shade {
+  filter: brightness(0) invert(0.32) sepia(1) hue-rotate(178deg) saturate(3.4);
+  opacity: 0.9;
+}
+/* 누를수록 그림자 속 얼굴이 드러난다 */
+.haru .st-person .face {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  opacity: calc((var(--p) - 0.2) * 1.5);
+  filter: saturate(0.5) brightness(0.85);
+}
+.haru .ph-slam .st-person .face {
+  opacity: 1;
+  transition: opacity 0.1s;
+}
+.haru .st-person.leaving {
+  animation: st-leave 3.2s ease-in both;
+}
+.haru .st-person.leaving .face {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+@keyframes st-leave {
+  to {
+    opacity: 0;
+    translate: -40vw 0;
+  }
+}
+.haru .st-person.awake {
+  height: min(76vh, 125vw);
+  animation: st-wake 1.1s ease-out both;
+}
+@keyframes st-wake {
+  from {
+    filter: brightness(0) invert(0.32) sepia(1) hue-rotate(178deg) saturate(3.4);
+  }
+  to {
+    filter: none;
+  }
+}
+
+/* 표 */
+.haru .st-ticket {
+  position: absolute;
+  left: 50%;
+  bottom: 190px;
+  width: min(440px, 80vw);
+  margin-left: calc(min(440px, 80vw) / -2);
+  padding: 14px 20px 12px;
+  background: #fbf6e6;
+  color: #1f2a4a;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #7cc7ff,
+    0 0 50px #7cc7ff66;
+  rotate: -1.5deg;
+  animation: st-ticket 0.45s ease-out both;
+}
+@keyframes st-ticket {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}
+.haru .st-ticket p {
+  margin: 2px 0;
+  display: flex;
+  gap: 10px;
+  font-size: 4rem;
+  line-height: 1.15;
+  font-weight: bold;
+}
+.haru .st-ticket i {
+  font-style: normal;
+  padding: 0 8px;
+  outline: 2px solid #3b8fd0;
+}
+.haru .st-ticket.hand p {
+  font-family: var(--hand);
+  font-weight: normal;
+  font-size: 5.2rem;
+  line-height: 0.95;
+  margin: 10px 0 12px 6px;
+  gap: 16px;
+}
+.haru .st-ticket.hand i {
+  outline-color: #d2492a;
+  animation: st-lost 0.35s steps(2) infinite;
+}
+.haru .st-ticket.hand i:first-child {
+  rotate: -7deg;
+}
+.haru .st-ticket.hand i:last-child {
+  rotate: 6deg;
+}
+.haru .st-ticket.read i {
+  animation: none;
+}
+@keyframes st-lost {
+  50% {
+    outline-offset: 6px;
+  }
+}
+.haru .guess {
+  display: inline-block;
+  min-height: 1.5em;
+  color: #2b6ea6;
+}
+.haru .hand .guess {
+  color: #b4391d;
+}
+.haru .guess.set {
+  font-weight: bold;
+}
+.haru .scanbar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: #3b8fd0;
+  box-shadow: 0 0 18px 6px #7cc7ff99;
+  animation: st-scan 1s ease-in-out infinite alternate;
+}
+.haru .read .scanbar {
+  display: none;
+}
+@keyframes st-scan {
+  to {
+    left: calc(100% - 4px);
+  }
+}
+.haru .mark {
+  position: absolute;
+  right: 12px;
+  top: 34%;
+  padding: 2px 14px;
+  border: 5px solid;
+  border-radius: 8px;
+  font-size: 2.1rem;
+  rotate: -9deg;
+}
+.haru .mark.yes {
+  color: #2f7d5b;
+}
+.haru .mark.no {
+  color: #c02d16;
+}
+
+/* 도장: 누르는 만큼 표로 내려온다 */
+.haru .st-stamp {
+  position: absolute;
+  left: 50%;
+  bottom: 262px;
+  margin-left: min(80px, 14vw);
+  width: 110px;
+  height: 130px;
+  opacity: 0;
+  transform: translateY(calc((1 - var(--p)) * -130px)) rotate(calc((1 - var(--p)) * 12deg));
+  pointer-events: none;
+}
+.haru .st-stamp.in {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+.haru .hit .st-stamp {
+  opacity: 0;
+  transition: opacity 0.35s 0.25s;
+}
+.haru .st-stamp .grip {
+  position: absolute;
+  left: 32px;
+  top: 0;
+  width: 46px;
+  height: 96px;
+  border-radius: 24px 24px 8px 8px;
+  background: linear-gradient(90deg, #6d4020, #b87943 45%, #5a3318);
+}
+.haru .st-stamp .base {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 110px;
+  height: 40px;
+  border-radius: 8px;
+  background: linear-gradient(#8b5530 70%, var(--inkpad) 70%);
+}
+.haru .st-stamp.yes {
+  --inkpad: #2f7d5b;
+}
+.haru .st-stamp.no {
+  --inkpad: #d2331a;
+}
+.haru .hit {
+  animation: st-shake 0.32s linear;
+}
+@keyframes st-shake {
+  20% {
+    translate: 0 14px;
+  }
+  45% {
+    translate: -8px -7px;
+  }
+  70% {
+    translate: 5px 4px;
+  }
+}
+
+/* 도트 눈에 뜨는 글자 */
+.haru .st-hud {
+  position: absolute;
+  top: calc(7vh + 18px);
+  display: flex;
+  flex-direction: column;
+  color: var(--blue);
+  text-shadow: 0 0 12px #04102a;
+  font-size: 1.1rem;
+  opacity: calc((0.6 - var(--p)) * 5); /* 눈 컷이 나오기 전에 숫자가 사라진다 */
+  z-index: 2;
+}
+.haru .st-hud.left {
+  left: 4vw;
+}
+.haru .st-hud.right {
+  right: 4vw;
+  text-align: right;
+}
+.haru .st-hud b {
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.haru .st-hud b.low {
+  color: #ff8a6b;
+}
+.haru .st-hud small {
+  word-break: keep-all;
+  font-size: 1.05rem;
+  max-width: 34vw;
+}
+.haru .grumble {
+  color: #fff8e6;
+  animation: st-arrive 0.3s ease-out both;
+}
+
+/* 절반 넘게 누르면 하루의 눈이 화면을 가로지른다 */
+.haru .st-eyes {
+  position: absolute;
+  left: 50%;
+  width: min(900px, 100%);
+  margin-left: calc(min(900px, 100%) / -2);
+  top: 14vh;
+  height: 25vh;
+  background: #060a18 url("/haru/haru_hurt.webp") no-repeat;
+  background-size: 135% auto;
+  background-position: 12% 31%;
+  border: 3px solid #fff8e6;
+  opacity: calc((var(--p) - 0.55) * 12);
+  clip-path: inset(0 calc((0.72 - var(--p)) * 300%) 0 calc((0.72 - var(--p)) * 300%));
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 검은 띠와 대사 */
+.haru .st-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #060a18;
+  z-index: 4;
+}
+.haru .st-bar.upper {
+  top: 0;
+  height: max(7vh, 48px);
+  display: flex;
+  align-items: center;
+  padding-left: 4vw;
+  color: #b9c0d8;
+}
+.haru .st-bar.lower {
+  bottom: 0;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4vw;
+}
+.haru .st-cap {
+  width: min(900px, 100%);
+  height: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  animation: st-cap 0.5s ease-out both;
+}
+@keyframes st-cap {
+  from {
+    opacity: 0;
+  }
+}
+.haru .st-cap b {
+  font-size: 1rem;
+  color: #ffd97a;
+}
+.haru .st-cap em {
+  font-style: normal;
+  font-size: 0.9rem;
+  color: #b9c0d8;
+}
+.haru .st-choice {
+  display: flex;
+  gap: 16px;
+  width: min(820px, 100%);
+}
+.haru .st-choice.n3 {
+  width: min(1080px, 100%);
+}
+.haru .st-hold,
+.haru .st-look {
+  flex: 1;
+  min-height: 96px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid;
+  color: #fff8e6;
+  background: #141a33;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.haru .st-hold {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  max-width: 420px;
+  border-color: var(--c);
+  background: linear-gradient(90deg, var(--c) calc(var(--p) * 100%), #141a33 calc(var(--p) * 100%));
+}
+.haru .st-hold.yes {
+  --c: #2f7d5b;
+}
+.haru .st-hold.no {
+  --c: #b32c15;
+}
+.haru .st-hold:disabled {
+  opacity: 0.4;
+}
+.haru .st-look {
+  border-color: #ffd97a;
+}
+.haru .st-hold b,
+.haru .st-look b {
+  font-size: 1.35rem;
+}
+.haru .st-hold small,
+.haru .st-look small {
+  word-break: keep-all;
+  font-size: 0.95rem;
+}
+.haru .st-hold:focus-visible,
+.haru .st-look:focus-visible,
+.haru .st-cap:focus-visible {
+  outline: 3px solid #fff8e6;
+  outline-offset: 3px;
+}
+
+/* 도장이 찍힌 뒤의 정적 */
+.haru .ph-slam .st-hud:not(.steady) {
+  opacity: 0;
+}
+.haru .st-hud.steady {
+  opacity: 1;
+}
+
+/* 남은 기록 */
+.haru .st-record {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: min(440px, 84vw);
+  margin-left: calc(min(440px, 84vw) / -2);
+  padding: 20px 26px;
+  background: #fbf6e6;
+  color: #1f2a4a;
+  border-radius: 6px;
+  box-shadow: 0 10px 34px #060a1888;
+  z-index: 3;
+  animation: st-ticket 0.7s ease-out both;
+}
+.haru .st-record.low {
+  top: auto;
+  bottom: 166px;
+}
+.haru .st-record b {
+  display: block;
+  font-family: var(--hand);
+  font-weight: normal;
+  font-size: 3.4rem;
+  line-height: 1;
+}
+.haru .st-record p {
+  margin: 6px 0 0;
+  font-size: 1.35rem;
+  font-weight: bold;
+}
+.haru .st-record.no p {
+  color: #b4391d;
+}
+.haru .st-record.yes p {
+  color: #2f7d5b;
+}
+
+/* 직접 해 보는 부분의 아래 칸 */
+.haru .st-playbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  margin: 0;
+  padding: 0 4vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 5;
+}
+.haru .st-playbar.note {
+  font-size: clamp(1.1rem, 2.2vw, 1.4rem);
+  word-break: keep-all;
+}
+
+/* 3주차: 포스터와 손전등 */
+.haru .ps-frame {
+  --w: min(calc((100vh - 290px) * 1.333), 88vw, 820px);
+  position: absolute;
+  left: 50%;
+  top: calc(max(7vh, 48px) + 16px);
+  width: var(--w);
+  transform: translateX(-50%);
+  transition: transform 0.8s ease-out;
+}
+.haru .ps-frame.aside {
+  transform: translateX(-50%) scale(0.94);
+  filter: brightness(0.55) blur(2px);
+}
+.haru .ps-art {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 10px solid #8a5a33;
+  background: #faf3e0;
+  touch-action: none;
+}
+.haru .ps-paint,
+.haru .ps-pencil {
+  position: absolute;
+  inset: 0;
+  background: url("/haru/poster_firefly.jpg") center / cover;
+  transition: opacity 0.6s;
+}
+.haru .ps-pencil {
+  background-image: url("/haru/poster_pencil.jpg");
+  opacity: 0;
+}
+.haru .lit .ps-paint {
+  filter: brightness(0.5);
+}
+.haru .lit .ps-pencil {
+  opacity: 1;
+  filter: sepia(0.35) brightness(0.93);
+  -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), #000 13%, transparent 22%);
+  mask-image: radial-gradient(circle at var(--x) var(--y), #000 13%, transparent 22%);
+}
+.haru .ps-art.empty .ps-paint,
+.haru .ps-art.empty .ps-mark {
+  opacity: 0;
+}
+.haru .ps-mark {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 2px 10px;
+  border: 0;
+  background: none;
+  color: #2b2b3a;
+  font-family: var(--hand);
+  font-size: clamp(1.3rem, 3.4vw, 2.1rem);
+  white-space: nowrap;
+  rotate: -4deg;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.haru .ps-mark.on {
+  opacity: 1;
+  background: #faf3e0e6;
+  border-radius: 6px;
+}
+.haru .ps-mark.sign {
+  font-size: clamp(1.7rem, 4.6vw, 3rem);
+}
+.haru .ps-ghost {
+  position: absolute;
+  left: 34%;
+  bottom: -14%;
+  height: 100%;
+  opacity: calc(var(--p) * 0.95);
+  filter: saturate(0.75) brightness(0.92);
+  -webkit-mask-image: linear-gradient(#000 60%, transparent 96%);
+  mask-image: linear-gradient(#000 60%, transparent 96%);
+  pointer-events: none;
+}
+.haru .ph-slam .ps-ghost {
+  opacity: 0.95;
+}
+.haru .ps-sticker {
+  position: absolute;
+  left: 78%;
+  top: 86%;
+  padding: 8px 16px;
+  background: #ffd23f;
+  color: #1f2a4a;
+  font-weight: bold;
+  font-size: clamp(1rem, 2.6vw, 1.5rem);
+  white-space: nowrap;
+  border-radius: 6px;
+  opacity: calc(var(--p) * 12);
+  transform: translate(-50%, calc(-50% + (1 - var(--p)) * 190%));
+  rotate: 2deg;
+  pointer-events: none;
+}
+.haru .ps-sticker.stuck {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.haru .ps-plate {
+  width: max-content;
+  max-width: 100%;
+  margin: 10px auto 0;
+  padding: 4px 18px;
+  background: #fbf6e6;
+  color: #1f2a4a;
+  border-radius: 4px;
+}
+
+/* 4주차: 단체방 */
+.haru .ch-phone {
+  position: absolute;
+  left: 50%;
+  top: calc(max(7vh, 48px) + 14px);
+  bottom: 164px;
+  width: min(430px, 90vw);
+  margin-left: calc(min(430px, 90vw) / -2);
+  display: flex;
+  flex-direction: column;
+  border: 8px solid #0d1224;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #cfdcec;
+  color: #1f2a4a;
+  transition: filter 0.6s;
+}
+.haru .ch-phone.aside {
+  filter: brightness(0.4) blur(3px);
+}
+.haru .ch-phone header {
+  padding: 8px 14px;
+  background: #b4c7de;
+  font-weight: bold;
+}
+.haru .ch-body {
+  flex: 1;
+  scrollbar-width: none;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.haru .ch-body > :first-child {
+  margin-top: auto;
+}
+.haru .ch-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  animation: st-cap 0.35s ease-out both;
+}
+.haru .ch-msg small {
+  color: #3f4b6b;
+}
+.haru .ch-msg > span,
+.haru .ch-voice {
+  padding: 7px 13px;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 1.1rem;
+}
+/* 위에서부터 하나씩 지워지고, 하루의 말이 맨 마지막에 지워진다 */
+.haru .ph-choose .ch-msg {
+  animation: none;
+  opacity: calc(1 - (var(--p) * 5.6 - var(--i)));
+}
+.haru .ch-msg.fromharu > span {
+  background: #ffe9a8;
+  font-weight: bold;
+}
+.haru .ch-msg.wiped > span {
+  background: none;
+  color: #55627f;
+}
+.haru .ch-msg.notice > span {
+  background: #24315c;
+  color: #fff8e6;
+}
+.haru .ch-voice {
+  border: 2px solid #24315c;
+  color: inherit;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 240px;
+  text-align: left;
+}
+.haru .ch-voice b {
+  grid-column: 1 / -1;
+}
+.haru .ch-voice i {
+  font-style: normal;
+}
+.haru .wave {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+}
+.haru .wave u {
+  width: 5px;
+  height: calc(var(--h) * 1%);
+  border-radius: 3px;
+  background: #4a6fd1;
+}
+.haru .ch-voice.on .wave u {
+  animation: ch-wave 0.5s calc(var(--k) * 60ms) ease-in-out infinite alternate;
+}
+@keyframes ch-wave {
+  to {
+    transform: scaleY(0.25);
+  }
+}
+
+/* 5주차: 저절로 찍히는 출석부 */
+.haru .au-book {
+  position: absolute;
+  left: 50%;
+  bottom: 176px;
+  width: min(600px, 90vw);
+  margin-left: calc(min(600px, 90vw) / -2);
+  padding: 12px 20px;
+  background: #fbf6e6;
+  color: #1f2a4a;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #7cc7ff,
+    0 0 50px #7cc7ff66;
+}
+.haru .au-book ol {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.haru .au-book li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 80px 1fr;
+  align-items: center;
+  padding: 9px 4px;
+  border-top: 1px solid #d9ccb0;
+  font-size: 1.15rem;
+}
+.haru .au-book em {
+  font-style: normal;
+  color: #4a5476;
+}
+.haru .au-book .target {
+  padding-block: 16px;
+  font-size: 1.4rem;
+}
+.haru .au-book .target em {
+  color: #b4391d;
+  font-size: 1.1rem;
+}
+.haru .au-book .gone b {
+  color: transparent;
+  background: #d9ccb0;
+  border-radius: 4px;
+  width: 56px;
+  transition: color 1.2s 0.4s;
+}
+.haru .au-book .mark {
+  top: 12%;
+  font-size: 1.6rem;
+}
+.haru .au-book ~ .st-stamp {
+  bottom: 262px;
+  margin-left: min(140px, 18vw);
+}
+
+/* 6주차: 공개를 누르면 어두워지며 사방에서 눈이 뜬다 */
+.haru .wh-dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 22% 46% at 50% 48%,
+    transparent 60%,
+    rgb(6 10 24 / calc(var(--p) * 0.96)) 100%
+  );
+}
+.haru .ph-slam .wh-dark {
+  --p: 1;
+}
+.haru .wh-dark i {
+  position: absolute;
+  width: calc(64px * var(--s));
+  height: calc(34px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle, #10162e 0 22%, #ffd23f 24% 42%, #fff8e6 44%);
+  transform: scaleY(clamp(0, calc((var(--p) - var(--d)) * 5), 1));
+  opacity: clamp(0, calc((var(--p) - var(--d)) * 8), 1);
+}
+
+/* 갈림길 정리 */
+.haru .st-card {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 18px;
+  padding: 60px 20px 24px;
+  background: #060a18f7;
+}
+.haru .st-card h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+}
+.haru .st-card ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: min(980px, 100%);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.haru .st-card li {
+  display: grid;
+  place-items: center;
+  min-height: 76px;
+  padding: 12px 14px;
+  text-align: center;
+  word-break: keep-all;
+  border: 2px dashed #fff8e655;
+  border-radius: 10px;
+}
+.haru .st-card li.known {
+  border-style: solid;
+}
+.haru .st-card li.mine {
+  border: 2px solid #ffd97a;
+  background: #ffd97a;
+  color: #1f2a4a;
+  font-weight: bold;
+}
+.haru .st-card dl {
+  margin: 0;
+  width: min(760px, 100%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  font-size: 1.15rem;
+  word-break: keep-all;
+}
+.haru .st-card dt {
+  color: #ffd97a;
+  font-weight: bold;
+}
+.haru .st-card dd,
+.haru .st-card p {
+  margin: 0;
+}
+
+/* 장면 골라 보기 */
+.haru .scenelist {
+  padding: 32px;
+  gap: 14px;
+  align-items: flex-start;
+}
+.haru .scenelist > * {
+  position: relative;
+  margin: 0;
+}
+.haru .scenelist ol {
+  list-style: none;
+  padding: 0;
+  width: 100%;
+}
+.haru .scenelist li button {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+.haru .scenelist li button:hover {
+  background: var(--paper2);
+}
+.haru .scenelist li b {
+  font-size: 1.15rem;
+}
+.haru .st-mute {
+  position: absolute;
+  right: 12px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 1.2rem;
+  z-index: 7;
+}
+
+/* 휴대폰: 세 갈래는 세로로 쌓고, 숫자는 단체방 위로 올린다 */
+@media (max-width: 640px) {
+  .haru .ch-phone {
+    top: calc(max(7vh, 48px) + 104px);
+  }
+  .haru .st-choice.n3 {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .haru .st-choice.n3 > * {
+    flex: none;
+    max-width: none;
+    min-height: 58px;
+    padding: 4px 10px;
+  }
+  .haru .cine:has(.n3) .st-bar.lower {
+    height: 244px;
+  }
+  .haru .cine:has(.n3) .ch-phone {
+    bottom: 252px;
+  }
+  .haru .cine:has(.n3) .au-book {
+    bottom: 258px;
+  }
+}
+@media (max-height: 620px) {
+  .haru .st-playbar {
+    height: 116px;
+  }
+  .haru .ch-phone {
+    bottom: 124px;
+  }
+  .haru .au-book {
+    bottom: 124px;
+  }
+  .haru .ps-frame {
+    --w: min(calc((100vh - 246px) * 1.333), 88vw);
+  }
+  .haru .st-record.low {
+    bottom: 126px;
+  }
+  .haru .st-bar.lower {
+    height: 116px;
+  }
+  .haru .st-person {
+    bottom: 100px;
+  }
+  .haru .st-ticket {
+    bottom: 128px;
+  }
+  .haru .st-stamp {
+    bottom: 190px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .haru .hit,
+  .haru .st-bg.push,
+  .haru .ch-voice.on .wave u,
+  .haru .st-ticket.hand i {
+    animation: none;
+  }
+}

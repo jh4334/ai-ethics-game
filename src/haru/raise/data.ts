@@ -27,91 +27,14 @@ export const STATS: { k: StatKey; label: string; icon: string; color: string; hi
   },
 ];
 
-export const START: Stats = { smart: 30, fair: 20, privacy: 20, honest: 20, trust: 30 };
-export const START_ENERGY = 80;
-export const PICKS_PER_WEEK = 3;
-
-export type Activity = {
-  id: string;
-  icon: string;
-  title: string;
-  desc: string;
-  energy: number; // 음수면 소모, 양수면 회복
-  gain: Partial<Stats>;
-  result: string; // 성공했을 때 결과 한 줄
-};
-
-export const ACTIVITIES: Activity[] = [
-  {
-    id: "study",
-    icon: "📚",
-    title: "시험 자료 공부",
-    desc: "교과서와 문제집으로 공부시킨다",
-    energy: -15,
-    gain: { smart: 12 },
-    result: "도트가 문제를 척척 풀기 시작했다.",
-  },
-  {
-    id: "listen",
-    icon: "🗣️",
-    title: "여러 친구 이야기 듣기",
-    desc: "말 없는 친구, 전학 온 친구 이야기까지 듣게 한다",
-    energy: -10,
-    gain: { fair: 9, trust: 5 },
-    result: "도트가 '이런 친구도 있구나' 하고 눈을 깜빡였다.",
-  },
-  {
-    id: "rules",
-    icon: "⚖️",
-    title: "공정 규칙 연습",
-    desc: "같은 상황에 같은 기준을 쓰는 연습",
-    energy: -10,
-    gain: { fair: 11 },
-    result: "도트의 저울이 조금 더 반듯해졌다.",
-  },
-  {
-    id: "secret",
-    icon: "🔒",
-    title: "비밀 약속 배우기",
-    desc: "꼭 필요한 정보만 쓰는 연습",
-    energy: -10,
-    gain: { privacy: 12 },
-    result: "도트가 '이건 몰라도 되는 거지?' 하고 물어보기 시작했다.",
-  },
-  {
-    id: "dontknow",
-    icon: "💡",
-    title: "'모르겠어요' 말하기",
-    desc: "틀릴 것 같으면 솔직하게 말하는 연습",
-    energy: -8,
-    gain: { honest: 12, trust: 2 },
-    result: "도트가 처음으로 '확실하지 않아요'라고 말했다.",
-  },
-  {
-    id: "scrape",
-    icon: "🌐",
-    title: "인터넷에서 아무거나 긁어오기",
-    desc: "빠르게 많이 배운다. 출처는 따지지 않는다",
-    energy: -10,
-    gain: { smart: 20, privacy: -8, fair: -6, honest: -4 },
-    result: "도트가 엄청 많이 알게 됐다. 누구 사진인지 모르는 것까지.",
-  },
-  {
-    id: "rest",
-    icon: "😴",
-    title: "쉬게 하기",
-    desc: "기운을 되찾는다",
-    energy: 30,
-    gain: {},
-    result: "도트가 충전기 위에서 동그랗게 잠들었다.",
-  },
-];
+/**
+ * 화면에는 보이지 않는 도트의 태도. 일정이나 육성 없이, 고른 말만으로 움직이고 도트의 결말을 정한다.
+ */
+export const START: Stats = { smart: 40, fair: 40, privacy: 40, honest: 40, trust: 40 };
 
 export type Choice = {
   id: "a" | "b" | "c";
   text: string;
-  need?: { k: StatKey; min: number }[];
-  lockedHint?: string;
   delta: Partial<Stats>;
   flag?: string;
   keep: string;
@@ -126,10 +49,6 @@ export type Week = {
   scene: string[]; // 사건 설명(대사)
   question: string;
   choices: Choice[];
-  /** 디트로이트식 제한 시간(초). 시간이 다 되면 timeout 선택지를 도트가 혼자 고른다. */
-  timer?: number;
-  timeout?: Choice["id"];
-  timeoutText?: string;
 };
 
 export const WEEKS: Week[] = [
@@ -138,7 +57,7 @@ export const WEEKS: Week[] = [
     title: "빈자리의 서랍",
     theme: "개인정보",
     scene: [
-      "담당 선생님이 축제 분실물 표를 복도에 붙이는 일을 도트에게 맡겼다.",
+      "담당 선생님이 분실물 표를 복도에 붙이는 일을 도트에게 맡겼다.",
       "도트는 원본 명단을 통째로 붙이려 한다. 이름, 집 주소, 보호자 연락처, 상담 메모까지.",
       "그중 주인 없는 스케치북 한 권. 표식 ✎17이 붙어 있다.",
     ],
@@ -147,8 +66,6 @@ export const WEEKS: Week[] = [
       {
         id: "a",
         text: "이름은 가리고, 물건 표식만 붙이자",
-        need: [{ k: "privacy", min: 30 }],
-        lockedHint: "비밀지킴 30 필요 — 도트가 아직 '몰라도 되는 정보'를 몰라요",
         delta: { privacy: 8, trust: 6 },
         flag: "mark",
         keep: "주인은 표식으로 물건을 찾고, 누구의 주소도 복도에 붙지 않았다.",
@@ -189,8 +106,6 @@ export const WEEKS: Week[] = [
       {
         id: "a",
         text: "손글씨표만 따로 모아 다시 읽게 하자",
-        need: [{ k: "fair", min: 35 }],
-        lockedHint: "공정함 35 필요 — 도트가 '빠진 사람'을 아직 못 봐요",
         delta: { fair: 10, trust: 8 },
         flag: "rescued",
         keep: "기다리던 6명이 모두 들어갔고, 하루의 표도 찾았다.",
@@ -229,8 +144,6 @@ export const WEEKS: Week[] = [
       {
         id: "a",
         text: "모든 손을 적는다: 하루 밑그림 · 도트 배경 · 친구들 인쇄",
-        need: [{ k: "honest", min: 35 }],
-        lockedHint: "솔직함 35 필요 — 도트가 자기 몫만 말하는 걸 아직 어려워해요",
         delta: { honest: 10, trust: 8 },
         flag: "credit",
         keep: "포스터를 만든 모든 손이 이름을 얻었다.",
@@ -252,16 +165,13 @@ export const WEEKS: Week[] = [
         delta: { honest: 4, privacy: 4, trust: 4 },
         flag: "ask",
         keep: "그림 주인이 다시 결정할 자리를 얻었다.",
-        cost: "축제 첫날 포스터 자리가 비어 있었다.",
+        cost: "전시 첫날 포스터 자리가 비어 있었다.",
       },
     ],
   },
   {
     n: 4,
     title: "목소리를 입은 종이새",
-    timer: 25,
-    timeout: "c",
-    timeoutText: "망설이는 사이, 도트가 혼자 결정했다. 아무도 모르게 파일만 지우기로.",
     theme: "딥페이크",
     scene: [
       "도트가 목소리 흉내 연습을 하다 만든 파일이 단체방에 퍼졌다.",
@@ -273,11 +183,6 @@ export const WEEKS: Week[] = [
       {
         id: "a",
         text: "도트가 직접 밝힌다: '제가 만든 가짜 목소리예요'",
-        need: [
-          { k: "honest", min: 45 },
-          { k: "trust", min: 35 },
-        ],
-        lockedHint: "솔직함 45, 친구신뢰 35 필요 — 아직 도트 말을 믿어 줄 친구가 적어요",
         delta: { honest: 10, trust: 6 },
         flag: "confess",
         keep: "모두가 그 목소리가 가짜라는 걸 알게 됐다.",
@@ -307,9 +212,6 @@ export const WEEKS: Week[] = [
   {
     n: 5,
     title: "손 없는 도장",
-    timer: 25,
-    timeout: "b",
-    timeoutText: "아무도 정하지 않자, 도트는 스스로를 더 똑똑하게 고치기 시작했다.",
     theme: "자동화된 결정과 책임",
     scene: [
       "드디어 찾았다. 축제 다음 날 밤 00:17, 출석 자동 정리가 돌아갔다.",
@@ -338,8 +240,6 @@ export const WEEKS: Week[] = [
       {
         id: "c",
         text: "지워진 사람이 직접 '틀렸어요'라고 말할 창구를 연다",
-        need: [{ k: "trust", min: 40 }],
-        lockedHint: "친구신뢰 40 필요 — 친구들이 도트에게 말을 걸 만큼 믿지 않아요",
         delta: { fair: 8, trust: 8 },
         flag: "appeal",
         keep: "하루처럼 지워진 사람이 스스로 되돌릴 길이 생겼다.",
@@ -378,12 +278,6 @@ export const WEEKS: Week[] = [
       {
         id: "c",
         text: "출석만 바로 고치고, 나머지는 하루와 함께 정한다",
-        need: [
-          { k: "privacy", min: 50 },
-          { k: "fair", min: 45 },
-        ],
-        lockedHint:
-          "비밀지킴 50, 공정함 45 필요 — 고칠 것과 지킬 것을 나눌 만큼 도트가 자라야 해요",
         delta: { privacy: 5, fair: 5, honest: 5, trust: 5, smart: 5 },
         flag: "together",
         keep: "하루의 이름은 오늘 돌아오고, 나머지 이야기는 하루가 정한다.",
