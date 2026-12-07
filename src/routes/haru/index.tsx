@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Cine } from "@/haru/cine/Cine";
 import { HARU_HEAD_LINKS } from "@/haru/head";
 import { BG, CG, ENDING_ART, PORTRAIT } from "@/haru/raise/assets";
 import { encodeRaise } from "@/haru/raise/code";
@@ -33,18 +34,17 @@ export const Route = createFileRoute("/haru/")({
   component: RaiseDot,
 });
 
-type Scene = "title" | "prologue" | "event" | "look" | "duel" | "flow" | "visit" | "ending";
+type Scene =
+  "title" | "prologue" | "event" | "look" | "duel" | "flow" | "visit" | "cine" | "ending";
 type Line = [who: string, say: string];
 
 const SAVE = "haru-story-v1";
-const TIMER_KEY = "haru-timer";
 
 const PROLOGUE: Line[] = [
-  ["", "새 학기 첫날, 학교에 AI 도우미 '도트'가 도착했다."],
+  ["", "어느 날 아침, 출석부 17번 칸이 비어 있었다. 지운 사람은 아무도 없었다."],
+  ["", "이 이야기는 그보다 몇 주 앞, AI 도우미 '도트'가 학교에 온 날부터 시작한다."],
   ["담당 선생님", "도트는 아직 아무것도 몰라. 도트가 갈림길에 설 때마다 네가 곁에서 정해 줄래?"],
-  ["도트", "안녕! 난 도트야. 네가 하는 말을 보고 배울게."],
-  ["", "그런데 그날 밤 00:17. 출석부에서 '하루'라는 아이의 이름이 사라졌다."],
-  ["도트", "하루…? 나도 잘 모르겠어. 우리 같이 찾아보자. 네 한마디 한마디를 기억할게."],
+  ["도트", "안녕! 난 도트야. 네 한마디 한마디를 기억하고 배울게."],
 ];
 
 function load(): GameState | null {
@@ -61,16 +61,10 @@ function RaiseDot() {
   const [scene, setScene] = useState<Scene>("title");
   const [saved, setSaved] = useState<GameState | null>(null);
   const [evIdx, setEvIdx] = useState(0);
-  const [evPhase, setEvPhase] = useState<"card" | "talk" | "choose">("card");
-  const [picked, setPicked] = useState<Choice | null>(null);
-  const [autoPicked, setAutoPicked] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<number | undefined>(undefined);
+  const [evPhase, setEvPhase] = useState<"card" | "talk">("card");
   const [team, setTeam] = useState<number | null>(null); // 짝 번호를 고르기 전에는 QR을 만들지 않는다
   const [qr, setQr] = useState<string | null>(null);
   const [muted, setMutedState] = useState(false);
-  const [timerOn, setTimerOn] = useState(true);
-  const [timeLeft, setTimeLeft] = useState(0);
   const [gallery, setGallery] = useState<Gallery>({ ai: [], haru: [] });
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [newEnding, setNewEnding] = useState(false);
@@ -109,21 +103,10 @@ function RaiseDot() {
     return () => window.removeEventListener("keydown", onKey);
   }, [talking, next]);
 
-  const showToast = (m: string, ms = 3200) => {
-    setToast(m);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), ms);
-  };
-
   useEffect(() => {
     setSaved(load());
     setMutedState(isMuted());
     setGallery(loadGallery());
-    try {
-      setTimerOn(localStorage.getItem(TIMER_KEY) !== "0");
-    } catch {
-      /* 무시 */
-    }
     return () => bgm("off");
   }, []);
   const persist = (g: GameState) => {
@@ -165,8 +148,6 @@ function RaiseDot() {
     else toEvent(g);
   };
   const toEvent = (g: GameState) => {
-    setPicked(null);
-    setAutoPicked(false);
     setEvIdx(g.week - 1);
     setEvPhase("card");
     setScene("event");
@@ -175,61 +156,25 @@ function RaiseDot() {
   };
   const startEventTalk = () => {
     if (!ev) return;
-    setEvPhase("talk");
-    if (evIdx === 0) {
-      // 1주차는 단서를 찾고 마주 보며 고르는 새 방식
-      talk([["", ev.scene[0] ?? ""]], () => {
-        setClues([]);
-        setScene("look");
-        bgm("calm");
-      });
+    if (evIdx > 0) {
+      sfx("click");
+      setScene("cine");
       return;
     }
-    talk(
-      ev.scene.map(
-        (s) => (s.startsWith("하루:") ? ["하루-sad", s.slice(3).trim()] : ["", s]) as Line,
-      ),
-      () => {
-        setEvPhase("choose");
-        const timed = timerOn && ev.timer;
-        setTimeLeft(timed ? (ev.timer ?? 0) : 0);
-        bgm(timed ? "tense" : "calm");
-      },
-    );
+    // 1주차는 단서를 찾고 마주 보며 고른다
+    setEvPhase("talk");
+    talk([["", ev.scene[0] ?? ""]], () => {
+      setClues([]);
+      setScene("look");
+      bgm("calm");
+    });
   };
 
-  const applyChoice = (c: Choice, auto = false) => {
-    let g = choose(game, c.id);
-    if (auto) g = { ...g, flags: [...g.flags, `auto${evIdx + 1}`] };
-    setPicked(c);
-    setAutoPicked(auto);
+  const pickInCine = (id: Choice["id"]) => {
+    const g = choose(game, id);
     setGame(g);
     persist(g);
-    setTimeLeft(0);
-    bgm("calm");
-    sfx(auto ? "fail" : "choose");
-    if (c.memory) window.setTimeout(() => showToast(`📌 ${c.memory}`), 400);
   };
-  const pickChoice = (c: Choice) => {
-    if (!picked) applyChoice(c);
-  };
-
-  // 디트로이트식 제한 시간
-  useEffect(() => {
-    if (scene !== "event" || evPhase !== "choose" || picked || timeLeft <= 0) return;
-    const t = window.setTimeout(() => {
-      const left = timeLeft - 1;
-      if (left <= 5 && left > 0) sfx("tick");
-      if (left <= 0 && ev?.timeout) {
-        const c = ev.choices.find((x) => x.id === ev.timeout);
-        if (c) applyChoice(c, true);
-      }
-      setTimeLeft(left);
-    }, 1000);
-    return () => window.clearTimeout(t);
-    // applyChoice는 렌더마다 새로 만들어지지만 시간 흐름에는 영향이 없다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, evPhase, picked, timeLeft, ev]);
 
   const endDuel = ({ opt, heart, path }: { opt: Opt; heart: number; path: string[] }) => {
     if (!opt.choice) return;
@@ -249,7 +194,7 @@ function RaiseDot() {
   };
 
   const nextWeek = () => {
-    setPicked(null);
+    setMutedState(isMuted()); // 장면 안에서 소리를 껐을 수 있다
     if (game.week > WEEKS.length) {
       toEnding();
       return;
@@ -366,21 +311,6 @@ function RaiseDot() {
                 🏆 엔딩 갤러리
               </button>
             </div>
-            <label className="opt-line">
-              <input
-                type="checkbox"
-                checked={timerOn}
-                onChange={(e) => {
-                  setTimerOn(e.target.checked);
-                  try {
-                    localStorage.setItem(TIMER_KEY, e.target.checked ? "1" : "0");
-                  } catch {
-                    /* 무시 */
-                  }
-                }}
-              />{" "}
-              긴박한 사건에 제한 시간 켜기
-            </label>
             <Link to="/haru/puzzle" className="tiny">
               분실물 표 퍼즐 따로 하기
             </Link>
@@ -443,47 +373,23 @@ function RaiseDot() {
                 <span className="next">눌러서 시작 ▸</span>
               </button>
             )}
-            {evPhase === "choose" && (
-              <div className="choosebox">
-                <p className="q2">{ev.question}</p>
-                {timeLeft > 0 && !picked && (
-                  <div className="timer" aria-label={`남은 시간 ${timeLeft}초`}>
-                    <span style={{ width: `${(timeLeft / (ev.timer ?? 1)) * 100}%` }} />
-                    <b>{timeLeft}</b>
-                  </div>
-                )}
-                <div className="choices">
-                  {ev.choices.map((c) => {
-                    const mine = picked?.id === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        className={`choice ${mine ? "mine" : ""} ${picked && !mine ? "dim" : ""}`}
-                        disabled={!!picked}
-                        onClick={() => pickChoice(c)}
-                        data-choice={c.id}
-                      >
-                        <b>{c.text}</b>
-                      </button>
-                    );
-                  })}
-                </div>
-                {picked && (
-                  <>
-                    <div className="reveal">
-                      {autoPicked && <p className="auto">⏰ {ev.timeoutText}</p>}
-                      <b>지킨 것</b> — {picked.keep}
-                      <br />
-                      <b>치른 것</b> — {picked.cost}
-                    </div>
-                    <button className="btn" onClick={nextWeek} data-testid="next-week">
-                      {game.week > WEEKS.length ? "결말 보기" : "다음 주로 ▶"}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
           </section>
+        )}
+
+        {/* ---------- 2~6주차 장면 ---------- */}
+        {scene === "cine" && (
+          <Cine
+            key={evIdx}
+            week={evIdx + 1}
+            ctx={{
+              choices: game.choices,
+              flags: game.flags,
+              heart: game.duel?.heart ?? HEART_START,
+            }}
+            nextLabel={evIdx + 1 >= WEEKS.length ? "결말 보기" : "다음 주로 ▶"}
+            onPick={pickInCine}
+            onNext={nextWeek}
+          />
         )}
 
         {/* ---------- 결말 ---------- */}
@@ -629,10 +535,6 @@ function RaiseDot() {
             </div>
           </div>
         )}
-
-        <div className={`toast ${toast ? "on" : ""}`} role="status">
-          {toast}
-        </div>
 
         {talking && cur && (
           <button className="talk vntalk" onClick={next} data-testid="talk">

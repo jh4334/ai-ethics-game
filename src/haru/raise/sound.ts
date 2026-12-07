@@ -16,7 +16,8 @@ export type Sfx =
   | "heart"
   | "stamp"
   | "scan"
-  | "reveal";
+  | "reveal"
+  | "voice";
 
 const MUTE_KEY = "haru-mute";
 let ctx: AudioContext | null = null;
@@ -141,6 +142,12 @@ export function sfx(kind: Sfx) {
       break;
     case "reveal":
       [0, 7, 12, 16, 19].forEach((s, i) => tone(N(s), i * 0.11, 1.6, "sine", 0.14));
+      break;
+    case "voice": // 또박또박한 가짜 목소리
+      [0, 0, 3, 2, 5, 3, 0, -2].forEach((s, i) => {
+        tone(N(s), i * 0.3, 0.24, "sawtooth", 0.09);
+        tone(N(s + 19), i * 0.3, 0.2, "square", 0.02);
+      });
       break;
     case "ending":
       [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(N(s + 12), i * 0.12, 0.8, "sine", 0.16));

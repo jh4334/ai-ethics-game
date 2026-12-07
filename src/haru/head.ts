@@ -1,4 +1,5 @@
 import haruCss from "./haru.css?url";
+import cineCss from "./cine/cine.css?url";
 import scenesCss from "./scenes.css?url";
 
 export const HARU_HEAD_LINKS = [
@@ -10,4 +11,5 @@ export const HARU_HEAD_LINKS = [
   },
   { rel: "stylesheet", href: haruCss },
   { rel: "stylesheet", href: scenesCss },
+  { rel: "stylesheet", href: cineCss },
 ];

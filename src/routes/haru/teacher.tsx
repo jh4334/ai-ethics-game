@@ -369,6 +369,9 @@ function TeacherBoard() {
                 이 수업 결과 지우기
               </button>
             </div>
+            <Link to="/haru/scenes" className="muted">
+              장면 골라 보기(수업 준비)
+            </Link>
             <Link to="/haru" className="muted">
               ← 학생 화면으로
             </Link>

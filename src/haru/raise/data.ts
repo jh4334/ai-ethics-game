@@ -49,10 +49,6 @@ export type Week = {
   scene: string[]; // 사건 설명(대사)
   question: string;
   choices: Choice[];
-  /** 디트로이트식 제한 시간(초). 시간이 다 되면 timeout 선택지를 도트가 혼자 고른다. */
-  timer?: number;
-  timeout?: Choice["id"];
-  timeoutText?: string;
 };
 
 export const WEEKS: Week[] = [
@@ -61,7 +57,7 @@ export const WEEKS: Week[] = [
     title: "빈자리의 서랍",
     theme: "개인정보",
     scene: [
-      "담당 선생님이 축제 분실물 표를 복도에 붙이는 일을 도트에게 맡겼다.",
+      "담당 선생님이 분실물 표를 복도에 붙이는 일을 도트에게 맡겼다.",
       "도트는 원본 명단을 통째로 붙이려 한다. 이름, 집 주소, 보호자 연락처, 상담 메모까지.",
       "그중 주인 없는 스케치북 한 권. 표식 ✎17이 붙어 있다.",
     ],
@@ -169,16 +165,13 @@ export const WEEKS: Week[] = [
         delta: { honest: 4, privacy: 4, trust: 4 },
         flag: "ask",
         keep: "그림 주인이 다시 결정할 자리를 얻었다.",
-        cost: "축제 첫날 포스터 자리가 비어 있었다.",
+        cost: "전시 첫날 포스터 자리가 비어 있었다.",
       },
     ],
   },
   {
     n: 4,
     title: "목소리를 입은 종이새",
-    timer: 25,
-    timeout: "c",
-    timeoutText: "망설이는 사이, 도트가 혼자 결정했다. 아무도 모르게 파일만 지우기로.",
     theme: "딥페이크",
     scene: [
       "도트가 목소리 흉내 연습을 하다 만든 파일이 단체방에 퍼졌다.",
@@ -219,9 +212,6 @@ export const WEEKS: Week[] = [
   {
     n: 5,
     title: "손 없는 도장",
-    timer: 25,
-    timeout: "b",
-    timeoutText: "아무도 정하지 않자, 도트는 스스로를 더 똑똑하게 고치기 시작했다.",
     theme: "자동화된 결정과 책임",
     scene: [
       "드디어 찾았다. 축제 다음 날 밤 00:17, 출석 자동 정리가 돌아갔다.",
