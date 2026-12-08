@@ -1,0 +1,85 @@
+import { useEffect, useState, type FormEvent } from "react";
+
+import { cleanCode, join, leaveSeat, loadSeat, ONLINE, type Seat } from "./room";
+
+/** 첫 화면의 수업 코드 칸. DB가 꺼져 있으면 아무것도 보이지 않는다. */
+export function Join({
+  seat,
+  onSeat,
+}: {
+  seat: Seat | null;
+  /** fresh: 이 기기가 처음 들어온 수업 */
+  onSeat: (s: Seat | null, fresh: boolean) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const enter = async (value: string) => {
+    if (value.length < 6) return setMsg("숫자 여섯 개를 모두 넣어 주세요.");
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await join(value);
+      if (r) onSeat(r.seat, r.fresh);
+      else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요.");
+    } catch {
+      setMsg("인터넷 연결을 확인해 주세요. 코드 없이 시작해도 돼요.");
+    }
+    setBusy(false);
+  };
+
+  useEffect(() => {
+    if (!ONLINE) return;
+    const fromQr = cleanCode(new URLSearchParams(window.location.search).get("c") ?? "");
+    // 주소에 코드가 남으면, 나간 뒤 첫 화면으로 돌아올 때 다시 들어가 버린다
+    if (fromQr) window.history.replaceState(window.history.state, "", window.location.pathname);
+    const old = loadSeat();
+    if (fromQr.length === 6 && old?.code !== fromQr) {
+      setCode(fromQr);
+      void enter(fromQr);
+    } else if (old) onSeat(old, false);
+    // 처음 열 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!ONLINE) return null;
+  if (seat)
+    return (
+      <p className="bv-join">
+        수업 {seat.code}에 들어왔어요.
+        <button
+          className="bv-text"
+          onClick={() => {
+            leaveSeat();
+            setCode("");
+            onSeat(null, false);
+          }}
+        >
+          나가기
+        </button>
+      </p>
+    );
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void enter(code);
+  };
+  return (
+    <form className="bv-join" onSubmit={submit}>
+      <label htmlFor="bv-code">수업 코드</label>
+      <input
+        id="bv-code"
+        value={code}
+        onChange={(e) => setCode(cleanCode(e.target.value))}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="숫자 6개"
+        aria-describedby="bv-join-msg"
+      />
+      <button disabled={busy}>{busy ? "확인 중" : "들어가기"}</button>
+      <span id="bv-join-msg" role="status">
+        {msg}
+      </span>
+    </form>
+  );
+}

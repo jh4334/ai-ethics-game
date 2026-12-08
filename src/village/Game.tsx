@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 
 import { drawFrame, renderGround, type Dir } from "./draw";
+import { Join } from "./Join";
 import {
   blocked,
   center,
@@ -17,6 +18,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
+import type { Seat } from "./room";
 import {
   allSeen,
   decide,
@@ -45,6 +47,7 @@ import {
   type Line,
   type NpcId,
 } from "./story";
+import { SEND_TEXT, useSend } from "./useSend";
 
 type Ui =
   | { kind: "title" | "walk" | "choose" | "notes" | "card" }
@@ -98,6 +101,8 @@ export function Game() {
   const [prog, setProg] = useState<Progress>(newProgress);
   const [saved, setSaved] = useState<Progress | null>(null);
   const [sound, setSound] = useState(true);
+  const [seat, setSeat] = useState<Seat | null>(null);
+  const sendState = useSend(seat, prog.first, prog.last);
   const world = useRef({
     pos: center(START),
     dir: "down" as Dir,
@@ -394,6 +399,16 @@ export function Game() {
         <section className="bv-title">
           <h1>깜박마을</h1>
           <p>1장. 등불의 눈</p>
+          <Join
+            seat={seat}
+            onSeat={(s, fresh) => {
+              setSeat(s);
+              if (!fresh) return;
+              // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
+              setProg(newProgress());
+              setSaved((v) => (v?.phase === "done" ? null : v));
+            }}
+          />
           <div className="bv-row">
             {saved && (
               <button className="bv-main" onClick={() => start(saved)}>
@@ -507,6 +522,7 @@ export function Game() {
         <Card
           first={prog.first}
           last={prog.last}
+          note={SEND_TEXT[sendState]}
           onAgain={() => setUi({ kind: "choose" })}
           onWalk={walk}
           onTitle={() => {

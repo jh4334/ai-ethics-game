@@ -348,7 +348,82 @@
   }
 }
 
+.bv-join {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: 94vw;
+}
+.bv-join input {
+  font: inherit;
+  font-size: 1.2em;
+  width: 8.5em;
+  text-align: center;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  min-height: 48px;
+  padding: 0 0.4em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bv-join input::placeholder {
+  color: #6d6488;
+  letter-spacing: 0;
+}
+.bv-join button {
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  min-height: 48px;
+  padding: 0 1em;
+}
+.bv .bv-join .bv-text {
+  background: none;
+  border: 0;
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.bv-join span {
+  flex-basis: 100%;
+  min-height: 1.5em;
+  font-size: 0.9em;
+}
+.bv-note {
+  font-size: 0.9em;
+  text-align: center;
+  color: #5a5180;
+}
+
 /* 선생님 화면 */
+.bt-room {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 1em 1.2em;
+  margin-bottom: 1.4em;
+}
+.bt-room img {
+  width: clamp(130px, 15vw, 260px);
+  height: auto;
+}
+.bt-room strong {
+  display: block;
+  font-size: clamp(44px, 7vw, 120px);
+  line-height: 1.15;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bt-moved {
+  font-size: 1.15em;
+  margin: -0.6em 0 1.2em;
+}
+
 .bt {
   min-height: 100dvh;
   background: #f6efd9;
