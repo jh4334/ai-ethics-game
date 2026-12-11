@@ -392,17 +392,26 @@ export function Game() {
   };
 
   const [startMsg, setStartMsg] = useState("");
+  const [restarting, setRestarting] = useState(false);
   /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
   const startOver = async () => {
     const old = saved ?? prog;
     if (seat && old.first && old.room === seat.code) {
+      // 예전 기록의 다시 보내기를 먼저 멈춘다. 지운 표가 되살아나지 않게.
+      setProg(newProgress());
+      setRestarting(true);
       setStartMsg("예전 답을 지우는 중…");
       try {
         await restart(seat);
-      } catch {
-        setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
-        return;
+      } catch (e) {
+        // DB에 지우기 기능이 아직 없으면(수정안 적용 전) 예전처럼 그냥 시작한다
+        if (!String(e).includes(": 404")) {
+          setRestarting(false);
+          setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
+          return;
+        }
       }
+      setRestarting(false);
     }
     setStartMsg("");
     start(newProgress());
@@ -452,31 +461,37 @@ export function Game() {
         <section className="bv-title">
           <h1>깜박마을</h1>
           <p>1장. 등불의 눈</p>
-          <Join
-            seat={seat}
-            onSeat={(s, fresh) => {
-              setSeat(s);
-              if (!fresh) return;
-              // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
-              setProg(newProgress());
-              setSaved((v) => {
-                if (!(v?.first && v.room !== s?.code)) return v;
-                try {
-                  localStorage.removeItem(SAVE_KEY);
-                } catch {
-                  // 저장이 막힌 브라우저
-                }
-                return null;
-              });
-            }}
-          />
+          <fieldset className="bv-lock" disabled={restarting}>
+            <Join
+              seat={seat}
+              onSeat={(s, fresh) => {
+                setSeat(s);
+                if (!fresh) return;
+                // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
+                setProg(newProgress());
+                setSaved((v) => {
+                  if (!(v?.first && v.room !== s?.code)) return v;
+                  try {
+                    localStorage.removeItem(SAVE_KEY);
+                  } catch {
+                    // 저장이 막힌 브라우저
+                  }
+                  return null;
+                });
+              }}
+            />
+          </fieldset>
           <div className="bv-row">
             {saved && (
-              <button className="bv-main" onClick={() => start(saved)}>
+              <button className="bv-main" disabled={restarting} onClick={() => start(saved)}>
                 이어서 하기
               </button>
             )}
-            <button className={saved ? "" : "bv-main"} onClick={() => void startOver()}>
+            <button
+              className={saved ? "" : "bv-main"}
+              disabled={restarting}
+              onClick={() => void startOver()}
+            >
               {saved ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
