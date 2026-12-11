@@ -21,7 +21,9 @@ async function rpc(fn: string, args: Record<string, unknown> = {}): Promise<unkn
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`${fn}: ${res.status}`);
-  return res.json();
+  // 반환값이 없는 함수는 빈 응답(204)을 준다
+  const text = await res.text();
+  return text ? (JSON.parse(text) as unknown) : null;
 }
 
 const read = (key: string): unknown => {

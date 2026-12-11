@@ -135,6 +135,12 @@ function Teacher() {
   const { live, link } = useLive(room);
   /** 수업 코드를 만드는 도중 손들기로 바꾸면, 늦게 온 코드는 버린다 */
   const ticket = useRef(0);
+  useEffect(
+    () => () => {
+      ticket.current = -1;
+    },
+    [],
+  );
 
   useEffect(() => {
     try {
@@ -156,12 +162,13 @@ function Teacher() {
   const open = async () => {
     if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업의 결과는 다시 볼 수 없어요."))
       return;
+    if (ticket.current < 0) ticket.current = 0;
     const mine = ++ticket.current;
     setBusy(true);
     setMsg("");
     try {
       const r = await openRoom();
-      if (mine !== ticket.current) return;
+      if (mine !== ticket.current || ticket.current < 0) return;
       saveRoom(r);
       setRoom(r);
       setRound("before");

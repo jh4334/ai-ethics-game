@@ -391,11 +391,24 @@ export function Game() {
     w.goal = hit ?? null;
   };
 
-  const start = (p: Progress) => {
-    // 같은 수업에서 처음부터 다시 하면 예전 표를 지운다
+  const [startMsg, setStartMsg] = useState("");
+  /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
+  const startOver = async () => {
     const old = saved ?? prog;
-    if (seat && !p.first && old.first && old.room === seat.code)
-      void restart(seat).catch(() => undefined);
+    if (seat && old.first && old.room === seat.code) {
+      setStartMsg("예전 답을 지우는 중…");
+      try {
+        await restart(seat);
+      } catch {
+        setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
+        return;
+      }
+    }
+    setStartMsg("");
+    start(newProgress());
+  };
+
+  const start = (p: Progress) => {
     toStart("up");
     update(p);
     if (p.phase === "gather" && !p.heard.length) talk(INTRO);
@@ -446,7 +459,15 @@ export function Game() {
               if (!fresh) return;
               // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
               setProg(newProgress());
-              setSaved((v) => (v?.first && v.room !== s?.code ? null : v));
+              setSaved((v) => {
+                if (!(v?.first && v.room !== s?.code)) return v;
+                try {
+                  localStorage.removeItem(SAVE_KEY);
+                } catch {
+                  // 저장이 막힌 브라우저
+                }
+                return null;
+              });
             }}
           />
           <div className="bv-row">
@@ -455,10 +476,11 @@ export function Game() {
                 이어서 하기
               </button>
             )}
-            <button className={saved ? "" : "bv-main"} onClick={() => start(newProgress())}>
+            <button className={saved ? "" : "bv-main"} onClick={() => void startOver()}>
               {saved ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
+          {startMsg && <p role="status">{startMsg}</p>}
           <small>가고 싶은 곳을 누르면 걸어가요. 키보드는 방향키와 스페이스.</small>
           <Link to="/village/teacher">선생님 화면</Link>
         </section>
