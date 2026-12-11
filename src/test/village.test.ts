@@ -69,7 +69,22 @@ describe("깜박마을: 진행", () => {
     '{"phase":"done","heard":[],"seen":[]}',
     '{"phase":"gather","heard":["x"],"seen":[]}',
     '{"phase":"night","heard":[],"seen":[],"night":9,"first":{"choice":"open","reason":"fast"}}',
+    // 아무 이야기도 안 듣고 토론 단계
+    '{"phase":"discuss","heard":[],"seen":[],"first":{"choice":"open","reason":"fast"}}',
+    // 끝났는데 두 번째 답이 없다
+    '{"phase":"done","heard":[],"seen":[],"first":{"choice":"open","reason":"fast"}}',
+    // 눈을 뜨자고 했는데 까닭은 감자는 쪽이다
+    '{"phase":"morning","heard":[],"seen":[],"first":{"choice":"open","reason":"hide"}}',
   ])("깨진 저장은 버린다: %s", (raw) => expect(parseProgress(raw)).toBeNull());
+
+  it("아침 장면은 같은 곳을 두 번 봐도 한 번만 센다", () => {
+    let p = listen("hansol", "danchu", "duru", "nuruk");
+    p = decide(p, { choice: "open", reason: "fast" });
+    p = dawn(stroll(stroll(stroll(p))));
+    p = see(see(p, "hill"), "hill");
+    expect(p.seen).toEqual(["hill"]);
+    expect(allSeen(p)).toBe(false);
+  });
 });
 
 describe("깜박마을: 지도", () => {

@@ -19,7 +19,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
-import type { Seat } from "./room";
+import { loadSeat, restart, type Seat } from "./room";
 import {
   allSeen,
   dawn,
@@ -95,7 +95,13 @@ const canStand = (x: number, y: number) =>
   );
 const readSave = () => {
   try {
-    return parseProgress(localStorage.getItem(SAVE_KEY));
+    const p = parseProgress(localStorage.getItem(SAVE_KEY));
+    // 업데이트 전 기록에는 수업 코드가 없다. 이 기기가 들어가 있는 수업에서 하던 기록으로 본다.
+    const seat = loadSeat();
+    if (!p?.first || p.room !== undefined || !seat) return p;
+    const moved = { ...p, room: seat.code };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(moved));
+    return moved;
   } catch {
     return null;
   }
@@ -108,7 +114,8 @@ export function Game() {
   const [saved, setSaved] = useState<Progress | null>(null);
   const [sound, setSound] = useState(true);
   const [seat, setSeat] = useState<Seat | null>(null);
-  const sendState = useSend(seat, prog.first, prog.last);
+  // 다른 수업에서 고른 답은 지금 수업으로 보내지 않는다
+  const sendState = useSend(seat && prog.room === seat.code ? seat : null, prog.first, prog.last);
   const world = useRef({
     pos: center(START),
     dir: "down" as Dir,
@@ -390,6 +397,43 @@ export function Game() {
     w.goal = hit ?? null;
   };
 
+  const [startMsg, setStartMsg] = useState("");
+  const [restarting, setRestarting] = useState(false);
+  /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
+  const startOver = async () => {
+    const old = saved ?? prog;
+    if (seat && old.first && old.room === seat.code) {
+      // 예전 기록의 다시 보내기를 먼저 멈추고 기기 저장도 비운다.
+      // 지우는 도중 화면을 나갔다 와도 지운 표가 되살아나지 않게.
+      setProg(newProgress());
+      const keep = (v: Progress | null) => {
+        try {
+          if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v));
+          else localStorage.removeItem(SAVE_KEY);
+        } catch {
+          // 저장이 막힌 브라우저
+        }
+      };
+      keep(null);
+      setRestarting(true);
+      setStartMsg("예전 답을 지우는 중…");
+      try {
+        await restart(seat);
+      } catch (e) {
+        // DB에 지우기 기능이 아직 없으면(수정안 적용 전) 예전처럼 그냥 시작한다
+        if (!String(e).includes(": 404")) {
+          keep(old);
+          setRestarting(false);
+          setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
+          return;
+        }
+      }
+      setRestarting(false);
+    }
+    setStartMsg("");
+    start(newProgress());
+  };
+
   const start = (p: Progress) => {
     toStart("up");
     update(p);
@@ -434,26 +478,41 @@ export function Game() {
         <section className="bv-title">
           <h1>깜박마을</h1>
           <p>1장. 등불의 눈</p>
-          <Join
-            seat={seat}
-            onSeat={(s, fresh) => {
-              setSeat(s);
-              if (!fresh) return;
-              // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
-              setProg(newProgress());
-              setSaved((v) => (v?.phase === "done" ? null : v));
-            }}
-          />
+          <fieldset className="bv-lock" disabled={restarting}>
+            <Join
+              seat={seat}
+              onSeat={(s, fresh) => {
+                setSeat(s);
+                if (!fresh) return;
+                // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
+                setProg(newProgress());
+                setSaved((v) => {
+                  if (!(v?.first && v.room !== s?.code)) return v;
+                  try {
+                    localStorage.removeItem(SAVE_KEY);
+                  } catch {
+                    // 저장이 막힌 브라우저
+                  }
+                  return null;
+                });
+              }}
+            />
+          </fieldset>
           <div className="bv-row">
             {saved && (
-              <button className="bv-main" onClick={() => start(saved)}>
+              <button className="bv-main" disabled={restarting} onClick={() => start(saved)}>
                 이어서 하기
               </button>
             )}
-            <button className={saved ? "" : "bv-main"} onClick={() => start(newProgress())}>
+            <button
+              className={saved ? "" : "bv-main"}
+              disabled={restarting}
+              onClick={() => void startOver()}
+            >
               {saved ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
+          {startMsg && <p role="status">{startMsg}</p>}
           <small>가고 싶은 곳을 누르면 걸어가요. 키보드는 방향키와 스페이스.</small>
           <Link to="/village/teacher">선생님 화면</Link>
         </section>
@@ -502,7 +561,8 @@ export function Game() {
                 onClick={() => {
                   const { choice } = ui;
                   const first = prog.phase === "gather";
-                  update(decide(prog, { choice, reason: r }));
+                  const next = decide(prog, { choice, reason: r });
+                  update(first && seat ? { ...next, room: seat.code } : next);
                   beep(220, 0.5);
                   if (!first) return setUi({ kind: "card" });
                   toStart("down");
@@ -560,7 +620,11 @@ export function Game() {
         <Card
           first={prog.first}
           last={prog.last}
-          note={SEND_TEXT[sendState]}
+          note={
+            seat && prog.room !== seat.code
+              ? "수업 코드를 넣기 전에 고른 답이라 선생님 화면으로 보내지 않았어요."
+              : SEND_TEXT[sendState]
+          }
           onAgain={() => setUi({ kind: "choose" })}
           onWalk={walk}
           onTitle={() => {
