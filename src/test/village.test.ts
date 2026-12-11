@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { blocked, findPath, KEEPER_POS, NPCS, START } from "@/village/map";
+import { blocked, findPath, KEEPER_POS, NIGHT_STOPS, NPCS, START } from "@/village/map";
 import {
   allSeen,
+  dawn,
   decide,
   hear,
   ledger,
@@ -12,6 +13,7 @@ import {
   reasonsFor,
   see,
   startDiscuss,
+  stroll,
 } from "@/village/state";
 import { MORNING, REASON_IDS, REASONS, SCENE_IDS, type Choice, type NpcId } from "@/village/story";
 import { add, emptyTally, parseTally, sideTotal } from "@/village/tally";
@@ -45,6 +47,11 @@ describe("깜박마을: 진행", () => {
     expect(reasonsFor(p, side)).toHaveLength(2);
     expect(decide(p, { choice: "closed", reason: "hide" })).toBe(p);
     p = decide(p, { choice: side, reason: reasonsFor(p, side)[0]! });
+    expect(p.phase).toBe("night");
+    expect(dawn(p)).toBe(p);
+    expect(parseProgress(JSON.stringify(stroll(p)))).toEqual(stroll(p));
+    p = dawn(stroll(stroll(stroll(stroll(p)))));
+    expect(p.night).toBe(3);
     expect(p.phase).toBe("morning");
     expect(startDiscuss(p)).toBe(p);
     p = SCENE_IDS.reduce(see, p);
@@ -61,12 +68,14 @@ describe("깜박마을: 진행", () => {
     "null",
     '{"phase":"done","heard":[],"seen":[]}',
     '{"phase":"gather","heard":["x"],"seen":[]}',
+    '{"phase":"night","heard":[],"seen":[],"night":9,"first":{"choice":"open","reason":"fast"}}',
   ])("깨진 저장은 버린다: %s", (raw) => expect(parseProgress(raw)).toBeNull());
 });
 
 describe("깜박마을: 지도", () => {
   it("모든 사람과 깜박 바로 옆까지 걸어갈 수 있다", () => {
     expect(blocked(START.x, START.y)).toBe(false);
+    for (const s of NIGHT_STOPS) expect(findPath(START, s).at(-1)).toEqual(s);
     for (const p of [...Object.values(NPCS), KEEPER_POS]) {
       const end = findPath(START, p).at(-1)!;
       expect(Math.abs(end.x - p.x) + Math.abs(end.y - p.y)).toBe(1);

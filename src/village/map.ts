@@ -55,6 +55,12 @@ export const lamps: Pt[] = [
 ];
 export const KEEPER_POS: Pt = { x: 17, y: 13 };
 export const START: Pt = { x: 18, y: 15 };
+/** 밤길에 들르는 곳: 연못가, 언덕 위, 빵집 문 앞 */
+export const NIGHT_STOPS: Pt[] = [
+  { x: 11, y: 17 },
+  { x: 18, y: 5 },
+  { x: 25, y: 20 },
+];
 
 export const trees: Pt[] = [];
 const hash = (x: number, y: number) => {

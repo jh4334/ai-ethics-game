@@ -392,10 +392,45 @@
   min-height: 1.5em;
   font-size: 0.9em;
 }
+.bv-ask {
+  border-left: 6px solid #a2483f;
+  background: #fff;
+  padding: 0.6em 0.9em;
+}
+.bv-ask strong {
+  color: #a2483f;
+}
+.bv-ask p {
+  font-size: 1.08em;
+}
+.bv-starters {
+  display: grid;
+  gap: 6px;
+  margin-top: 0.4em;
+}
+.bv-starters li {
+  background: #fdeab5;
+  padding: 0.35em 0.7em;
+}
 .bv-note {
   font-size: 0.9em;
   text-align: center;
   color: #5a5180;
+}
+
+.bv-card {
+  gap: 0.6em;
+  padding: 1em 1.2em 0;
+}
+.bv-starters {
+  grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
+}
+/* 카드가 길어도 버튼은 늘 보인다 */
+.bv-card .bv-row {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 0.6em 0 0.9em;
 }
 
 /* 선생님 화면 */

@@ -348,6 +348,10 @@ export interface Frame {
   step: number;
   eyes: Choice | null;
   morning: boolean;
+  /** 내가 정한 밤을 걷는 중: 마을 사람은 모두 집에 있다 */
+  night: boolean;
+  /** 밤길에서 다음에 갈 곳 */
+  beacon: Pt | null;
   /** 두루가 떠나고 악보만 남은 언덕 */
   hillEmpty: boolean;
   marks: Pt[];
@@ -390,7 +394,9 @@ function lighting(c: Ctx, f: Frame) {
     for (const p of lamps)
       glow(center(p).x, center(p).y - 18, 64 + Math.sin(f.t * 3 + p.x) * 2, 0.9);
     glow(KEEPER_X, KEEPER_Y - 25, 112, 1);
-    glow(f.player.x, f.player.y - 8, 44, 0.6);
+    // 눈을 뜬 밤에는 빛이 나를 따라오고, 감은 밤에는 등불 사이가 어둡다
+    if (f.night && f.eyes === "open") glow(f.player.x, f.player.y - 8, 84, 0.95);
+    else glow(f.player.x, f.player.y - 8, f.night ? 30 : 44, f.night ? 0.45 : 0.6);
     for (const h of houses) glow((h.x + h.w - 1) * TILE, h.y * TILE, 34, 0.7);
   }
   c.drawImage(shade, 0, 0);
@@ -442,7 +448,7 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
   for (const p of lamps)
     items.push({ y: center(p).y + 3, draw: () => lamp(c, p, f.eyes, look(center(p).x)) });
   items.push({ y: KEEPER_Y + 12, draw: () => keeper(c, f.eyes, look(KEEPER_X), t) });
-  for (const id of Object.keys(NPCS) as NpcId[]) {
+  for (const id of f.night ? [] : (Object.keys(NPCS) as NpcId[])) {
     const p = center(NPCS[id]);
     if (id === "duru" && f.hillEmpty) {
       items.push({
@@ -470,6 +476,15 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
 
   lighting(c, f);
   fog(c, f);
+  if (f.beacon) {
+    const p = center(f.beacon);
+    const X = Math.round(p.x - f.cam.x);
+    const Y = Math.round(p.y - f.cam.y - 4);
+    const r = 3 + Math.round(Math.sin(t * 5) * 2);
+    px(c, "#fff3c4", X - r, Y, r * 2 + 1, 1);
+    px(c, "#fff3c4", X, Y - r, 1, r * 2 + 1);
+    px(c, "#f2c14e", X - 1, Y - 1, 3, 3);
+  }
   for (const p of f.marks) bubble(c, f, center(p).x, center(p).y - 36, false);
   if (f.keeperMark) bubble(c, f, KEEPER_X, KEEPER_Y - 76, true);
 }
