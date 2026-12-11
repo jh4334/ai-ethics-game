@@ -1,7 +1,7 @@
-import { MORNING, NPC_TALK, REASONS, REASON_IDS, SCENE_IDS } from "./story";
+import { MORNING, NIGHT_WALK, NPC_TALK, REASONS, REASON_IDS, SCENE_IDS } from "./story";
 import type { Choice, NpcId, ReasonId, SceneId } from "./story";
 
-export type Phase = "gather" | "morning" | "discuss" | "done";
+export type Phase = "gather" | "night" | "morning" | "discuss" | "done";
 
 export interface Answer {
   choice: Choice;
@@ -11,6 +11,8 @@ export interface Progress {
   phase: Phase;
   heard: ReasonId[];
   seen: SceneId[];
+  /** 밤길에서 들른 곳 수 */
+  night?: number;
   first?: Answer;
   last?: Answer;
 }
@@ -44,10 +46,20 @@ export function reasonsFor(p: Progress, side: Choice): ReasonId[] {
 
 export function decide(p: Progress, a: Answer): Progress {
   if (!reasonsFor(p, a.choice).includes(a.reason)) return p;
-  if (p.phase === "gather" && readiness(p) === "ready") return { ...p, phase: "morning", first: a };
+  if (p.phase === "gather" && readiness(p) === "ready")
+    return { ...p, phase: "night", night: 0, first: a };
   if (p.phase === "discuss") return { ...p, phase: "done", last: a };
   return p;
 }
+
+export const NIGHT_LEN = NIGHT_WALK.open.length;
+export const strolled = (p: Progress) => p.night ?? 0;
+/** 밤길의 다음 곳에 들렀다 */
+export const stroll = (p: Progress): Progress =>
+  p.phase === "night" && strolled(p) < NIGHT_LEN ? { ...p, night: strolled(p) + 1 } : p;
+/** 밤길을 다 걸어야 아침이 온다 */
+export const dawn = (p: Progress): Progress =>
+  p.phase === "night" && strolled(p) >= NIGHT_LEN ? { ...p, phase: "morning" } : p;
 
 export function see(p: Progress, s: SceneId): Progress {
   return p.phase !== "morning" || p.seen.includes(s) ? p : { ...p, seen: [...p.seen, s] };
@@ -74,10 +86,15 @@ export function parseProgress(raw: string | null): Progress | null {
   if (!raw) return null;
   try {
     const p = JSON.parse(raw) as Progress;
-    if (!p || !["gather", "morning", "discuss", "done"].includes(p.phase)) return null;
+    if (!p || !["gather", "night", "morning", "discuss", "done"].includes(p.phase)) return null;
     if (!Array.isArray(p.heard) || !p.heard.every((r) => REASON_IDS.includes(r))) return null;
     if (!Array.isArray(p.seen) || !p.seen.every((s) => SCENE_IDS.includes(s))) return null;
     if (p.phase !== "gather" && !okAnswer(p.first)) return null;
+    if (
+      p.phase === "night" &&
+      !(Number.isInteger(p.night) && strolled(p) >= 0 && strolled(p) <= NIGHT_LEN)
+    )
+      return null;
     if (p.phase === "done" && !okAnswer(p.last)) return null;
     return p;
   } catch {

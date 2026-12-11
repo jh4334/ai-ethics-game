@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ledger, type Answer } from "./state";
-import { CHOICES, REASONS, type Choice, type Line } from "./story";
+import { CHOICES, DEBATE, REASONS, STARTERS, type Choice, type Line } from "./story";
 
 const CHAR_MS = 32;
 
@@ -141,7 +141,18 @@ export function Card({
               </ul>
             </div>
           </div>
-          <p>이제 친구들과 이야기할 시간. 나와 다르게 고른 친구에게 까닭을 물어보자.</p>
+          <div className="bv-ask">
+            <strong>{DEBATE[first.choice].who}의 질문</strong>
+            <p>“{DEBATE[first.choice].ask}”</p>
+          </div>
+          <div>
+            <h3>친구와 이야기할 시간. 이렇게 말을 시작해 보자</h3>
+            <ul className="bv-starters">
+              {STARTERS.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
         </>
       )}
       {note && (

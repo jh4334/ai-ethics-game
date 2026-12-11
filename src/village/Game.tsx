@@ -8,6 +8,7 @@ import {
   center,
   findPath,
   KEEPER_POS,
+  NIGHT_STOPS,
   MH,
   MW,
   NPCS,
@@ -21,6 +22,7 @@ import { Card, Eye, Talk } from "./parts";
 import type { Seat } from "./room";
 import {
   allSeen,
+  dawn,
   decide,
   hear,
   newProgress,
@@ -30,6 +32,9 @@ import {
   SAVE_KEY,
   see,
   startDiscuss,
+  stroll,
+  strolled,
+  NIGHT_LEN,
   type Progress,
 } from "./state";
 import {
@@ -38,6 +43,7 @@ import {
   KEEPER,
   MORNING,
   NIGHT,
+  NIGHT_WALK,
   NPC_NAMES,
   NPC_TALK,
   REASON_IDS,
@@ -153,6 +159,7 @@ export function Game() {
 
   const meetKeeper = () => {
     const say = (text: string, next?: () => void) => talk([{ who: "깜박", text }], next);
+    if (prog.phase === "night") return say(KEEPER.nightBusy);
     if (prog.phase === "gather") {
       const r = readiness(prog);
       if (r === "more") say(KEEPER.needMore);
@@ -176,6 +183,7 @@ export function Game() {
     beep(520);
     world.current.keys = [];
     if (s === "keeper") return meetKeeper();
+    if (prog.phase === "night") return;
     const who = NPC_NAMES[s];
     const n = NPC_TALK[s];
     if (prog.phase === "gather") {
@@ -205,9 +213,24 @@ export function Game() {
     );
   };
 
+  /** 밤길의 다음 곳에 닿았다 */
+  const arrive = () => {
+    const choice = prog.first?.choice;
+    const lines = choice && NIGHT_WALK[choice][strolled(prog)];
+    if (!choice || !lines) return;
+    beep(660, 0.2);
+    Object.assign(world.current, { keys: [], path: [], goal: null });
+    talk(lines, () => {
+      const next = stroll(prog);
+      update(next);
+      if (strolled(next) >= NIGHT_LEN) setUi({ kind: "night", choice });
+      else walk();
+    });
+  };
+
   // 루프는 한 번만 걸고, 매 프레임 최신 상태를 여기서 읽는다
-  const live = useRef({ ui, prog, interact });
-  live.current = { ui, prog, interact };
+  const live = useRef({ ui, prog, interact, arrive });
+  live.current = { ui, prog, interact, arrive };
 
   useEffect(() => {
     const cv = canvas.current;
@@ -281,13 +304,18 @@ export function Game() {
         y: clampCam(w.pos.y - 12 - cv.height / 2, cv.height, MH * TILE),
       };
       const { ui: u, prog: p } = live.current;
-      const morning = p.phase !== "gather";
+      const night = p.phase === "night";
+      const morning = p.phase !== "gather" && !night;
       const walking = u.kind === "walk";
-      const marks = morning
-        ? SCENE_IDS.filter((s) => p.phase === "morning" && !p.seen.includes(s)).map(
-            (s) => SCENE_AT[s],
-          )
-        : NPC_IDS.filter((n) => !p.heard.includes(NPC_TALK[n].reason)).map((n) => NPCS[n]);
+      const beacon = night ? (NIGHT_STOPS[strolled(p)] ?? null) : null;
+      if (walking && beacon && far(center(beacon), w.pos) < 22) live.current.arrive();
+      const marks = night
+        ? []
+        : morning
+          ? SCENE_IDS.filter((s) => p.phase === "morning" && !p.seen.includes(s)).map(
+              (s) => SCENE_AT[s],
+            )
+          : NPC_IDS.filter((n) => !p.heard.includes(NPC_TALK[n].reason)).map((n) => NPCS[n]);
       drawFrame(c, base, {
         cam: w.cam,
         w: cv.width,
@@ -299,10 +327,14 @@ export function Game() {
         // 마을은 처음 정한 밤의 결과 그대로다
         eyes: p.first?.choice ?? null,
         morning,
+        night,
+        beacon: walking ? beacon : null,
         hillEmpty: morning && p.first?.choice === "open",
         marks: walking ? marks : [],
         keeperMark:
-          walking && (morning ? p.phase !== "morning" || allSeen(p) : readiness(p) === "ready"),
+          walking &&
+          !night &&
+          (morning ? p.phase !== "morning" || allSeen(p) : readiness(p) === "ready"),
         target: w.path.at(-1) ?? null,
       });
       raf = requestAnimationFrame(loop);
@@ -348,7 +380,7 @@ export function Game() {
     const w = world.current;
     const x = (e.clientX - box.left) / w.scale + w.cam.x;
     const y = (e.clientY - box.top) / w.scale + w.cam.y;
-    const hit = SPOTS.find((s) => {
+    const hit = (prog.phase === "night" ? (["keeper"] as Spot[]) : SPOTS).find((s) => {
       const q = spotPos(s);
       const [half, tall] = s === "keeper" ? [20, 84] : [14, 44];
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
@@ -363,11 +395,14 @@ export function Game() {
     update(p);
     if (p.phase === "gather" && !p.heard.length) talk(INTRO);
     else if (p.phase === "discuss" || p.phase === "done") setUi({ kind: "card" });
+    else if (p.phase === "night" && p.first && strolled(p) >= NIGHT_LEN)
+      setUi({ kind: "night", choice: p.first.choice });
     else walk();
   };
 
   const objective = {
     gather: readiness(prog) === "ready" ? "광장의 깜박에게 가서 정하기" : "마을 사람들 이야기 듣기",
+    night: `밤길 걷기 ${strolled(prog)}/${NIGHT_LEN} · 반짝이는 곳으로`,
     morning: allSeen(prog)
       ? "광장의 깜박에게 돌아가기"
       : `달라진 마을 둘러보기 ${prog.seen.length}/${SCENE_IDS.length}`,
@@ -469,7 +504,9 @@ export function Game() {
                   const first = prog.phase === "gather";
                   update(decide(prog, { choice, reason: r }));
                   beep(220, 0.5);
-                  setUi(first ? { kind: "night", choice } : { kind: "card" });
+                  if (!first) return setUi({ kind: "card" });
+                  toStart("down");
+                  talk([{ who: "깜박", text: KEEPER.night[choice] }]);
                 }}
               >
                 <strong>{REASONS[r].label}</strong>
@@ -488,6 +525,7 @@ export function Game() {
           className="bv-night"
           autoFocus
           onClick={() => {
+            update(dawn(prog));
             toStart("down");
             talk([{ who: "깜박", text: KEEPER.morning }]);
           }}
