@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Eye } from "@/village/parts";
 import {
@@ -58,7 +58,7 @@ function Bar({ label, counts }: { label: string; counts: Counts }) {
 type LinkState = "ok" | "lost" | "gone";
 
 function useLive(room: Room | null) {
-  const [live, setLive] = useState<LiveTally | null>(null);
+  const [live, setLive] = useState<{ code: string; tally: LiveTally } | null>(null);
   const [link, setLink] = useState<LinkState>("ok");
   useEffect(() => {
     setLive(null);
@@ -72,7 +72,7 @@ function useLive(room: Room | null) {
           const t = await fetchTally(room);
           if (off) return;
           if (!t) return setLink("gone");
-          setLive(t);
+          setLive({ code: room.code, tally: t });
           setLink("ok");
         } catch {
           if (off) return;
@@ -87,14 +87,23 @@ function useLive(room: Room | null) {
       clearTimeout(timer);
     };
   }, [room]);
-  return { live, link };
+  // 수업이 바뀐 첫 화면에서 앞 수업의 숫자를 보이지 않는다
+  return { live: live && room && live.code === room.code ? live.tally : null, link };
 }
 
 function RoomSign({ room, link }: { room: Room; link: LinkState }) {
   const [qr, setQr] = useState("");
   const url = `${window.location.origin}/village?c=${room.code}`;
   useEffect(() => {
-    QRCode.toDataURL(url, { margin: 1, width: 360 }).then(setQr, () => setQr(""));
+    let off = false;
+    setQr("");
+    QRCode.toDataURL(url, { margin: 1, width: 360 }).then(
+      (q) => !off && setQr(q),
+      () => !off && setQr(""),
+    );
+    return () => {
+      off = true;
+    };
   }, [url]);
   return (
     <section className="bt-room">
@@ -122,6 +131,8 @@ function Teacher() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const { live, link } = useLive(room);
+  /** 수업 코드를 만드는 도중 손들기로 바꾸면, 늦게 온 코드는 버린다 */
+  const ticket = useRef(0);
 
   useEffect(() => {
     try {
@@ -143,18 +154,28 @@ function Teacher() {
   const open = async () => {
     if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업의 결과는 다시 볼 수 없어요."))
       return;
+    const mine = ++ticket.current;
     setBusy(true);
     setMsg("");
     try {
-      setRoom(await openRoom());
+      const r = await openRoom();
+      if (mine !== ticket.current) {
+        // 늦게 온 코드가 저장해 둔 것만 지운다
+        if (loadRoom()?.code === r.code) closeRoom();
+        return;
+      }
+      setRoom(r);
       setRound("before");
     } catch {
+      if (mine !== ticket.current) return;
       setMsg("수업을 열지 못했습니다. 인터넷을 확인하거나 손들기로 세어 주세요.");
     }
     setBusy(false);
   };
   const toHand = () => {
     if (!window.confirm("손들기로 바꿀까요? 이 수업의 결과는 다시 볼 수 없어요.")) return;
+    ticket.current++;
+    setBusy(false);
     closeRoom();
     setRoom(null);
   };

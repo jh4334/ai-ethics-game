@@ -15,6 +15,8 @@ export interface Progress {
   night?: number;
   first?: Answer;
   last?: Answer;
+  /** 처음 고를 때 들어가 있던 수업 코드. 다른 수업에는 이 기록을 보내지 않는다. */
+  room?: string;
 }
 
 export const SAVE_KEY = "blink-village-ch1";
@@ -90,6 +92,9 @@ export function parseProgress(raw: string | null): Progress | null {
     if (!Array.isArray(p.heard) || !p.heard.every((r) => REASON_IDS.includes(r))) return null;
     if (!Array.isArray(p.seen) || !p.seen.every((s) => SCENE_IDS.includes(s))) return null;
     if (p.phase !== "gather" && !okAnswer(p.first)) return null;
+    if (p.phase !== "gather" && readiness(p) !== "ready") return null;
+    if ((p.phase === "discuss" || p.phase === "done") && !allSeen(p)) return null;
+    if (p.room !== undefined && !/^\d{6}$/.test(p.room)) return null;
     if (
       p.phase === "night" &&
       !(Number.isInteger(p.night) && strolled(p) >= 0 && strolled(p) <= NIGHT_LEN)

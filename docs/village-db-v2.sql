@@ -1,0 +1,65 @@
+-- 깜박마을 DB 2차 수정 (2026-12 재귀개선). 러버블에서 마이그레이션으로 실행한다.
+-- 1) 수업 열기 한도를 넉넉히 해, 누가 일부러 많이 열어도 선생님이 막히지 않게 한다.
+-- 2) 1장에 없는 선택·까닭 조합은 받지 않는다(화면에 안 보이는 표로 정원을 채우는 것을 막는다).
+-- 3) 토론 전 답이 실제로 바뀌었을 때만 토론 후 답을 지운다(이어 하기로 다시 보낼 때 토론 후 답이 사라지던 문제).
+
+create or replace function public.village_open()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_code text;
+  v_key uuid;
+begin
+  delete from public.village_classes where created_at < now() - interval '30 days';
+  if (select count(*) from public.village_classes where created_at > now() - interval '1 hour') >= 5000 then
+    raise exception 'too many classes';
+  end if;
+  for i in 1..20 loop
+    v_code := lpad(floor(random() * 1000000)::int::text, 6, '0');
+    insert into public.village_classes (code) values (v_code)
+      on conflict do nothing returning teacher_key into v_key;
+    if v_key is not null then
+      return jsonb_build_object('code', v_code, 'key', v_key);
+    end if;
+  end loop;
+  raise exception 'no free code';
+end $$;
+
+create or replace function public.village_vote(
+  p_code text, p_chapter int, p_round text, p_device uuid, p_choice text, p_reason text
+)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  v_old record;
+  v_had boolean;
+begin
+  if p_chapter <> 1 or (p_choice, p_reason) not in (
+    ('open', 'fast'), ('open', 'wish'), ('open', 'fog'),
+    ('closed', 'secret'), ('closed', 'mistake'), ('closed', 'hide')
+  ) then
+    raise exception 'unknown answer';
+  end if;
+  perform 1 from public.village_classes
+    where code = p_code and created_at > now() - interval '30 days' for update;
+  if not found then
+    return false;
+  end if;
+  select choice, reason into v_old from public.village_votes
+    where code = p_code and chapter = p_chapter and round = p_round and device = p_device;
+  v_had := found;
+  if not v_had and (
+    select count(*) from public.village_votes
+    where code = p_code and chapter = p_chapter and round = p_round
+  ) >= 100 then
+    raise exception 'class is full';
+  end if;
+  -- 처음부터 다시 해서 토론 전 답이 바뀌면, 예전의 토론 후 답은 지운다
+  if p_round = 'before' and v_had and (v_old.choice, v_old.reason) is distinct from (p_choice, p_reason) then
+    delete from public.village_votes
+      where code = p_code and chapter = p_chapter and round = 'after' and device = p_device;
+  end if;
+  insert into public.village_votes (code, chapter, round, device, choice, reason)
+    values (p_code, p_chapter, p_round, p_device, p_choice, p_reason)
+    on conflict (code, chapter, round, device)
+    do update set choice = excluded.choice, reason = excluded.reason, updated_at = now();
+  return true;
+end $$;

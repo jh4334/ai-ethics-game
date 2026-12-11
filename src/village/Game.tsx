@@ -108,7 +108,12 @@ export function Game() {
   const [saved, setSaved] = useState<Progress | null>(null);
   const [sound, setSound] = useState(true);
   const [seat, setSeat] = useState<Seat | null>(null);
-  const sendState = useSend(seat, prog.first, prog.last);
+  // 다른 수업에서 고른 답은 지금 수업으로 보내지 않는다
+  const sendState = useSend(
+    seat && (!prog.room || prog.room === seat.code) ? seat : null,
+    prog.first,
+    prog.last,
+  );
   const world = useRef({
     pos: center(START),
     dir: "down" as Dir,
@@ -441,7 +446,7 @@ export function Game() {
               if (!fresh) return;
               // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
               setProg(newProgress());
-              setSaved((v) => (v?.phase === "done" ? null : v));
+              setSaved((v) => (v?.phase === "done" || (v?.room && v.room !== s?.code) ? null : v));
             }}
           />
           <div className="bv-row">
@@ -502,7 +507,8 @@ export function Game() {
                 onClick={() => {
                   const { choice } = ui;
                   const first = prog.phase === "gather";
-                  update(decide(prog, { choice, reason: r }));
+                  const next = decide(prog, { choice, reason: r });
+                  update(first && seat ? { ...next, room: seat.code } : next);
                   beep(220, 0.5);
                   if (!first) return setUi({ kind: "card" });
                   toStart("down");
