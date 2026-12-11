@@ -397,8 +397,18 @@ export function Game() {
   const startOver = async () => {
     const old = saved ?? prog;
     if (seat && old.first && old.room === seat.code) {
-      // 예전 기록의 다시 보내기를 먼저 멈춘다. 지운 표가 되살아나지 않게.
+      // 예전 기록의 다시 보내기를 먼저 멈추고 기기 저장도 비운다.
+      // 지우는 도중 화면을 나갔다 와도 지운 표가 되살아나지 않게.
       setProg(newProgress());
+      const keep = (v: Progress | null) => {
+        try {
+          if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v));
+          else localStorage.removeItem(SAVE_KEY);
+        } catch {
+          // 저장이 막힌 브라우저
+        }
+      };
+      keep(null);
       setRestarting(true);
       setStartMsg("예전 답을 지우는 중…");
       try {
@@ -406,6 +416,7 @@ export function Game() {
       } catch (e) {
         // DB에 지우기 기능이 아직 없으면(수정안 적용 전) 예전처럼 그냥 시작한다
         if (!String(e).includes(": 404")) {
+          keep(old);
           setRestarting(false);
           setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
           return;
