@@ -19,7 +19,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
-import { restart, type Seat } from "./room";
+import { loadSeat, restart, type Seat } from "./room";
 import {
   allSeen,
   dawn,
@@ -95,7 +95,13 @@ const canStand = (x: number, y: number) =>
   );
 const readSave = () => {
   try {
-    return parseProgress(localStorage.getItem(SAVE_KEY));
+    const p = parseProgress(localStorage.getItem(SAVE_KEY));
+    // 업데이트 전 기록에는 수업 코드가 없다. 이 기기가 들어가 있는 수업에서 하던 기록으로 본다.
+    const seat = loadSeat();
+    if (!p?.first || p.room !== undefined || !seat) return p;
+    const moved = { ...p, room: seat.code };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(moved));
+    return moved;
   } catch {
     return null;
   }

@@ -5,6 +5,7 @@
 -- 4) 같은 수업에서 '처음부터'를 누르면 그 기기의 표를 모두 지운다(village_restart).
 -- 남은 한계: 로그인이 없어서, 수업 코드를 아는 사람이 기기 번호를 꾸며 정원(100표)을 채우는 것은 막을 수 없다.
 --   그럴 때는 선생님이 새 코드를 연다.
+-- 남은 한계: '처음부터'로 표를 지운 직후 응답만 끊기고 학생이 '이어서 하기'를 고르면 예전 표 1장이 다시 생길 수 있다.
 
 create or replace function public.village_open()
 returns jsonb language plpgsql security definer set search_path = '' as $$
