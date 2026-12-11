@@ -19,7 +19,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
-import type { Seat } from "./room";
+import { restart, type Seat } from "./room";
 import {
   allSeen,
   dawn,
@@ -109,11 +109,7 @@ export function Game() {
   const [sound, setSound] = useState(true);
   const [seat, setSeat] = useState<Seat | null>(null);
   // 다른 수업에서 고른 답은 지금 수업으로 보내지 않는다
-  const sendState = useSend(
-    seat && (!prog.room || prog.room === seat.code) ? seat : null,
-    prog.first,
-    prog.last,
-  );
+  const sendState = useSend(seat && prog.room === seat.code ? seat : null, prog.first, prog.last);
   const world = useRef({
     pos: center(START),
     dir: "down" as Dir,
@@ -396,6 +392,10 @@ export function Game() {
   };
 
   const start = (p: Progress) => {
+    // 같은 수업에서 처음부터 다시 하면 예전 표를 지운다
+    const old = saved ?? prog;
+    if (seat && !p.first && old.first && old.room === seat.code)
+      void restart(seat).catch(() => undefined);
     toStart("up");
     update(p);
     if (p.phase === "gather" && !p.heard.length) talk(INTRO);
@@ -446,7 +446,7 @@ export function Game() {
               if (!fresh) return;
               // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
               setProg(newProgress());
-              setSaved((v) => (v?.phase === "done" || (v?.room && v.room !== s?.code) ? null : v));
+              setSaved((v) => (v?.first && v.room !== s?.code ? null : v));
             }}
           />
           <div className="bv-row">
@@ -566,7 +566,11 @@ export function Game() {
         <Card
           first={prog.first}
           last={prog.last}
-          note={SEND_TEXT[sendState]}
+          note={
+            seat && prog.room !== seat.code
+              ? "수업 코드를 넣기 전에 고른 답이라 선생님 화면으로 보내지 않았어요."
+              : SEND_TEXT[sendState]
+          }
           onAgain={() => setUi({ kind: "choose" })}
           onWalk={walk}
           onTitle={() => {

@@ -73,6 +73,17 @@ export async function join(code: string): Promise<{ seat: Seat; fresh: boolean }
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+const enqueue = <T>(run: () => Promise<T>) => {
+  const result = queue.then(run, run);
+  queue = result.catch(() => undefined);
+  return result;
+};
+
+/** 같은 수업에서 처음부터 다시 하면 이 기기가 낸 표를 지운다 */
+export const restart = (seat: Seat) =>
+  enqueue(() =>
+    rpc("village_restart", { p_code: seat.code, p_chapter: CHAPTER, p_device: seat.device }),
+  );
 
 /** 토론 전 답, 토론 후 답을 순서대로 보낸다. 여러 번 보내도 결과가 같다. 없는 수업이면 false. */
 export function send(seat: Seat, first: Answer, last: Answer | undefined) {
@@ -94,9 +105,7 @@ export function send(seat: Seat, first: Answer, last: Answer | undefined) {
     }
     return true;
   };
-  const result = queue.then(run, run);
-  queue = result.catch(() => undefined);
-  return result;
+  return enqueue(run);
 }
 
 // ── 선생님 ──
@@ -115,13 +124,13 @@ export function loadRoom(): Room | null {
   return r && isCode(r.code) && typeof r.key === "string" ? r : null;
 }
 export const closeRoom = () => write(ROOM_KEY, null);
+export const saveRoom = (room: Room) => write(ROOM_KEY, room);
 
 export async function openRoom(): Promise<Room> {
   const r = (await rpc("village_open")) as Room;
   if (!isCode(r?.code) || !r.key) throw new Error("수업 코드를 받지 못했다");
-  const room = { code: r.code, key: r.key };
-  write(ROOM_KEY, room);
-  return room;
+  // 저장은 부른 쪽이 지금도 이 수업을 원할 때만 한다(saveRoom)
+  return { code: r.code, key: r.key };
 }
 
 /** 30일이 지나 지워진 수업이면 null */

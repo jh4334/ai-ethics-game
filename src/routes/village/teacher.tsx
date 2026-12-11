@@ -9,6 +9,7 @@ import {
   loadRoom,
   ONLINE,
   openRoom,
+  saveRoom,
   type LiveTally,
   type Room,
 } from "@/village/room";
@@ -92,22 +93,23 @@ function useLive(room: Room | null) {
 }
 
 function RoomSign({ room, link }: { room: Room; link: LinkState }) {
-  const [qr, setQr] = useState("");
+  // 어느 수업의 QR인지 함께 둔다. 수업이 바뀐 첫 화면에 앞 수업 QR이 보이지 않게.
+  const [qr, setQr] = useState({ code: "", img: "" });
   const url = `${window.location.origin}/village?c=${room.code}`;
   useEffect(() => {
     let off = false;
-    setQr("");
     QRCode.toDataURL(url, { margin: 1, width: 360 }).then(
-      (q) => !off && setQr(q),
-      () => !off && setQr(""),
+      (img) => !off && setQr({ code: room.code, img }),
+      () => !off && setQr({ code: "", img: "" }),
     );
     return () => {
       off = true;
     };
-  }, [url]);
+  }, [url, room.code]);
+  const img = qr.code === room.code ? qr.img : "";
   return (
     <section className="bt-room">
-      {qr && <img src={qr} alt="학생 화면으로 가는 QR 코드" />}
+      {img && <img src={img} alt="학생 화면으로 가는 QR 코드" />}
       <div>
         <h2>수업 코드</h2>
         <strong>
@@ -159,11 +161,8 @@ function Teacher() {
     setMsg("");
     try {
       const r = await openRoom();
-      if (mine !== ticket.current) {
-        // 늦게 온 코드가 저장해 둔 것만 지운다
-        if (loadRoom()?.code === r.code) closeRoom();
-        return;
-      }
+      if (mine !== ticket.current) return;
+      saveRoom(r);
       setRoom(r);
       setRound("before");
     } catch {
