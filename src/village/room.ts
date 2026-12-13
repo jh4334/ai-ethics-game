@@ -65,15 +65,16 @@ export const loadSeat = () => parseSeat(read(SEAT_KEY), Date.now());
 export const leaveSeat = () => write(SEAT_KEY, { ...(read(SEAT_KEY) as Seat | null), at: 0 });
 
 /** 없는 코드면 null */
-export async function join(code: string): Promise<{ seat: Seat; fresh: boolean } | null> {
+export async function join(code: string): Promise<Seat | null> {
   if (!isCode(code) || (await rpc("village_exists", { p_code: code })) !== true) return null;
   const old = read(SEAT_KEY) as Seat | null;
-  const fresh = old?.code !== code;
   // 다른 수업에 갔다 돌아와도 한 수업에 두 표가 되지 않게, 기기 번호는 바꾸지 않는다
   const device = typeof old?.device === "string" ? old.device : crypto.randomUUID();
-  const seat = { code, device, at: Date.now() };
+  // 들어가 있던 수업을 다시 확인한 것이면 처음 들어간 때를 그대로 둔다(하루가 지나면 잊게)
+  const now = loadSeat();
+  const seat = { code, device, at: now?.code === code ? now.at : Date.now() };
   write(SEAT_KEY, seat);
-  return { seat, fresh };
+  return seat;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -88,17 +89,21 @@ const rpcV2 = (fn: string, args: Record<string, unknown>) =>
   rpc(fn, args).catch((e: unknown) => {
     if (!String(e).includes(": 404")) throw e;
   });
-const wipe = (seat: Seat) =>
-  rpcV2("village_restart", { p_code: seat.code, p_chapter: CHAPTER, p_device: seat.device });
+/** round를 주면 그때 낸 표만 지운다 */
+const wipe = (seat: Seat, round: "after" | null) =>
+  rpcV2("village_restart", {
+    p_code: seat.code,
+    p_chapter: CHAPTER,
+    p_device: seat.device,
+    p_round: round,
+  });
 
 /** 같은 수업에서 처음부터 다시 하면 이 기기가 낸 표를 지운다 */
-export const restart = (seat: Seat) => enqueue(() => wipe(seat));
+export const restart = (seat: Seat) => enqueue(() => wipe(seat, null));
 
 /** 토론 전 답, 토론 후 답을 순서대로 보낸다. 여러 번 보내도 결과가 같다. 없는 수업이면 false. */
 export function send(seat: Seat, first: Answer, last: Answer | undefined) {
   const run = async () => {
-    // 아직 토론 전이면, 이 기기가 예전에 낸 토론 후 표가 남아 있지 않게 먼저 지운다
-    if (!last) await wipe(seat);
     for (const [round, a] of [
       ["before", first],
       ["after", last],
@@ -114,6 +119,8 @@ export function send(seat: Seat, first: Answer, last: Answer | undefined) {
       });
       if (ok !== true) return false;
     }
+    // 아직 토론 전이면, 이 기기가 예전에 낸 토론 후 표가 남아 있지 않게 지운다
+    if (!last) await wipe(seat, "after");
     return true;
   };
   return enqueue(run);

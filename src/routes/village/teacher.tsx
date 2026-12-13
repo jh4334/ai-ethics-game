@@ -76,7 +76,10 @@ function useLive(room: Room | null) {
         try {
           const t = await fetchTally(room);
           if (off) return;
-          if (!t) return setLink("gone");
+          if (!t) {
+            setLive(null);
+            return setLink("gone");
+          }
           setLive({ code: room.code, tally: t });
           setLink("ok");
         } catch {

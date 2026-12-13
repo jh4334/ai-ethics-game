@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 
-import { drawFrame, renderGround, type Dir } from "./draw";
+import { drawFrame, pointerAt, renderGround, type Dir } from "./draw";
 import { Join } from "./Join";
 import {
   blocked,
@@ -19,7 +19,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
-import { loadSeat, restart, type Seat } from "./room";
+import { restart, type Seat } from "./room";
 import {
   allSeen,
   dawn,
@@ -98,13 +98,7 @@ const canStand = (x: number, y: number, night: boolean) =>
   );
 const readSave = () => {
   try {
-    const p = parseProgress(localStorage.getItem(SAVE_KEY));
-    // 업데이트 전 기록에는 수업 코드가 없다. 이 기기가 들어가 있는 수업에서 하던 기록으로 본다.
-    const seat = loadSeat();
-    if (!p?.first || p.room !== undefined || !seat) return p;
-    const moved = { ...p, room: seat.code };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(moved));
-    return moved;
+    return parseProgress(localStorage.getItem(SAVE_KEY));
   } catch {
     return null;
   }
@@ -125,6 +119,8 @@ export function Game() {
     keys: [] as Dir[],
     path: [] as Pt[],
     goal: null as Spot | null,
+    /** 지금 화살표가 가리키는 칸 */
+    lead: null as Pt | null,
     cam: { x: 0, y: 0 },
     scale: 3,
   });
@@ -133,9 +129,9 @@ export function Game() {
   soundRef.current = sound;
 
   useEffect(() => setSaved(readSave()), []);
-  // 수업 확인은 늦게 끝나므로, 그때의 저장 기록을 읽는다
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
+  /** 다른 수업에서(또는 코드 없이) 고른 답이 있는 기록은 이 수업에서 이어서 하지 않는다 */
+  const elsewhere = !!(seat && saved?.first && saved.room !== seat.code);
+  const resume = elsewhere ? null : saved;
 
   const update = (p: Progress) => {
     setProg(p);
@@ -348,6 +344,7 @@ export function Game() {
       const walking = u.kind === "walk";
       const beacon = night ? (NIGHT_STOPS[strolled(p)] ?? null) : null;
       if (walking && beacon && far(center(beacon), w.pos) < 22) live.current.arrive();
+      w.lead = walking && beacon ? leadTo(beacon) : null;
       const marks = night
         ? []
         : morning
@@ -368,7 +365,7 @@ export function Game() {
         morning,
         night,
         beacon: walking ? beacon : null,
-        lead: walking && beacon ? leadTo(beacon) : null,
+        lead: w.lead,
         hillEmpty: morning && p.first?.choice === "open",
         marks: walking ? marks : [],
         keeperMark:
@@ -428,7 +425,8 @@ export function Game() {
       const [half, tall] = s === "keeper" ? [20, 96] : [14, 46];
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
     });
-    const goal = !hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit];
+    const onArrow = w.lead && far(pointerAt(w.pos, w.lead), { x, y }) < 15 ? w.lead : null;
+    const goal = onArrow ?? (!hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit]);
     w.path = findPath(toTile(w.pos), goal, prog.phase === "night");
     w.goal = hit ?? null;
   };
@@ -518,48 +516,32 @@ export function Game() {
           <h1>깜박마을</h1>
           <p>1장. 등불의 눈</p>
           <fieldset className="bv-lock" disabled={restarting}>
-            <Join
-              seat={seat}
-              code={code}
-              setCode={setCode}
-              onBusy={setJoining}
-              onSeat={(s, fresh) => {
-                setSeat(s);
-                if (!fresh) return;
-                // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
-                setProg(newProgress());
-                setStartMsg("");
-                const old = savedRef.current;
-                if (!old?.first || old.room === s?.code) return;
-                try {
-                  localStorage.removeItem(SAVE_KEY);
-                } catch {
-                  // 저장이 막힌 브라우저
-                }
-                setSaved(null);
-                setStartMsg("이 수업에 들어오기 전에 고른 답은 보낼 수 없어서, 처음부터 시작해요.");
-              }}
-            />
+            <Join seat={seat} code={code} setCode={setCode} onBusy={setJoining} onSeat={setSeat} />
           </fieldset>
           <div className="bv-row">
-            {saved && (
+            {resume && (
               <button
                 className="bv-main"
                 disabled={restarting || joining}
-                {...startBy(() => start(saved))}
+                {...startBy(() => start(resume))}
               >
                 이어서 하기
               </button>
             )}
             <button
-              className={saved ? "" : "bv-main"}
+              className={resume ? "" : "bv-main"}
               disabled={restarting || joining}
               {...startBy(() => void startOver())}
             >
-              {saved ? "처음부터" : "마을로 들어가기"}
+              {resume ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
           {startMsg && <p role="status">{startMsg}</p>}
+          {elsewhere && (
+            <small>
+              이 수업에 들어오기 전에 하던 기록이 있어요. 마을로 들어가면 지워지고 처음부터 해요.
+            </small>
+          )}
           <small>가고 싶은 곳을 누르면 걸어가요. 키보드는 방향키와 스페이스.</small>
           <Link to="/village/teacher">선생님 화면</Link>
         </section>

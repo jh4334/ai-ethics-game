@@ -15,8 +15,7 @@ export function Join({
   code: string;
   setCode: (code: string) => void;
   onBusy: (busy: boolean) => void;
-  /** fresh: 이 기기가 처음 들어온 수업 */
-  onSeat: (s: Seat | null, fresh: boolean) => void;
+  onSeat: (s: Seat | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -30,13 +29,17 @@ export function Join({
     onBusy(true);
     setMsg("");
     try {
-      const r = await join(value);
-      if (r) {
+      const s = await join(value);
+      if (s) {
         dropQr();
-        onSeat(r.seat, r.fresh);
-      } else {
+        onSeat(s);
+      } else if (loadSeat()?.code === value) {
         // 선생님이 닫은 수업이면 자리도 잊는다
-        if (loadSeat()?.code === value) leaveSeat();
+        dropQr();
+        leaveSeat();
+        setCode("");
+        setMsg("들어가 있던 수업이 닫혔어요. 선생님께 새 코드를 물어보고 넣어 주세요.");
+      } else {
         setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
       }
     } catch {
@@ -44,7 +47,7 @@ export function Join({
       const old = loadSeat();
       if (old?.code === value) {
         dropQr();
-        onSeat(old, false);
+        onSeat(old);
       } else
         setMsg(
           "인터넷 연결을 확인하고 다시 눌러 주세요. 칸을 비우고 시작하면 선생님 화면에는 답이 안 보여요.",
@@ -63,7 +66,8 @@ export function Join({
       void enter(fromQr);
     } else {
       if (fromQr) dropQr();
-      if (old) onSeat(old, false);
+      // 그 사이 선생님이 닫았을 수 있으니, 들어가 있던 수업도 다시 확인한다
+      if (old) void enter(old.code);
     }
     // 처음 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,7 +83,7 @@ export function Join({
           onClick={() => {
             leaveSeat();
             setCode("");
-            onSeat(null, false);
+            onSeat(null);
           }}
         >
           나가기
