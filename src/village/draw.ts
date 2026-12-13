@@ -352,6 +352,8 @@ export interface Frame {
   night: boolean;
   /** 밤길에서 다음에 갈 곳 */
   beacon: Pt | null;
+  /** 갈 곳이 멀 때, 길을 따라 몇 걸음 앞의 자리 */
+  lead: Pt | null;
   /** 두루가 떠나고 악보만 남은 언덕 */
   hillEmpty: boolean;
   marks: Pt[];
@@ -424,7 +426,7 @@ function bubble(c: Ctx, f: Frame, x: number, y: number, hot: boolean) {
   for (let i = -1; i < 2; i++) px(c, INK, X - 1 + i * 4, Y - 1, 2, 2);
 }
 
-/** 갈 곳이 화면 밖이면 내 둘레에 방향을 가리키는 화살표를 띄운다 */
+/** 걸어갈 방향을 가리키는 화살표를 내 둘레에 띄운다 */
 function pointer(c: Ctx, f: Frame, to: Pt) {
   const a = Math.atan2(to.y - f.player.y, to.x - f.player.x);
   const r = 34 + Math.sin(f.t * 5) * 2;
@@ -506,9 +508,8 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
     px(c, "#fff3c4", X - r, Y, r * 2 + 1, 1);
     px(c, "#fff3c4", X, Y - r, 1, r * 2 + 1);
     px(c, "#f2c14e", X - 1, Y - 1, 3, 3);
-    // 위쪽 40칸은 목표 안내 글에 가린다
-    if (X < 8 || X > f.w - 8 || Y < 40 || Y > f.h - 8) pointer(c, f, p);
   }
+  if (f.lead) pointer(c, f, center(f.lead));
   for (const p of f.marks) bubble(c, f, center(p).x, center(p).y - 36, false);
   if (f.keeperMark) bubble(c, f, KEEPER_X, KEEPER_Y - 76, true);
 }

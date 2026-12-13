@@ -5,9 +5,11 @@ import { cleanCode, join, leaveSeat, loadSeat, ONLINE, type Seat } from "./room"
 /** 첫 화면의 수업 코드 칸. DB가 꺼져 있으면 아무것도 보이지 않는다. */
 export function Join({
   seat,
+  onBusy,
   onSeat,
 }: {
   seat: Seat | null;
+  onBusy: (busy: boolean) => void;
   /** fresh: 이 기기가 처음 들어온 수업 */
   onSeat: (s: Seat | null, fresh: boolean) => void;
 }) {
@@ -18,6 +20,7 @@ export function Join({
   const enter = async (value: string) => {
     if (value.length < 6) return setMsg("숫자 여섯 개를 모두 넣어 주세요.");
     setBusy(true);
+    onBusy(true);
     setMsg("");
     try {
       const r = await join(value);
@@ -29,6 +32,7 @@ export function Join({
       );
     }
     setBusy(false);
+    onBusy(false);
   };
 
   useEffect(() => {

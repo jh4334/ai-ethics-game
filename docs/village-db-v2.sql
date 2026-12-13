@@ -3,6 +3,7 @@
 -- 2) 1장에 없는 선택·까닭 조합은 받지 않는다(화면에 안 보이는 표로 정원을 채우는 것을 막는다).
 -- 3) 토론 전 답이 실제로 바뀌었을 때만 토론 후 답을 지운다(이어 하기로 다시 보낼 때 토론 후 답이 사라지던 문제).
 -- 4) 같은 수업에서 '처음부터'를 누르면 그 기기의 표를 모두 지운다(village_restart).
+-- 5) 30일이 지난 수업은 선생님 화면에서도 닫힌 것으로 보인다(학생은 못 들어오는데 코드만 보이던 문제).
 -- 남은 한계: 로그인이 없어서, 수업 코드를 아는 사람이 기기 번호를 꾸며 정원(100표)을 채우는 것은 막을 수 없다.
 --   그럴 때는 선생님이 새 코드를 연다.
 -- 남은 한계: '처음부터'로 표를 지운 직후 응답만 끊기고 학생이 '이어서 하기'를 고르면 예전 표 1장이 다시 생길 수 있다.
@@ -72,3 +73,30 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 revoke execute on function public.village_restart(text, int, uuid) from public;
 grant execute on function public.village_restart(text, int, uuid) to anon, authenticated;
+
+create or replace function public.village_tally(p_code text, p_key uuid, p_chapter int)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'before', (
+      select coalesce(jsonb_object_agg(reason, n), '{}'::jsonb) from (
+        select reason, count(*) as n from public.village_votes
+        where code = c.code and chapter = p_chapter and round = 'before' group by reason
+      ) b
+    ),
+    'after', (
+      select coalesce(jsonb_object_agg(reason, n), '{}'::jsonb) from (
+        select reason, count(*) as n from public.village_votes
+        where code = c.code and chapter = p_chapter and round = 'after' group by reason
+      ) a
+    ),
+    'moved', (
+      select count(*) from public.village_votes x
+      join public.village_votes y using (code, chapter, device)
+      where x.code = c.code and x.chapter = p_chapter
+        and x.round = 'before' and y.round = 'after' and x.choice <> y.choice
+    )
+  )
+  from public.village_classes c
+  where c.code = p_code and c.teacher_key = p_key
+    and c.created_at > now() - interval '30 days'
+$$;

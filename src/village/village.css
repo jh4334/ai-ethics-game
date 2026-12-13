@@ -529,13 +529,19 @@
   background: #fff;
   margin: 0.5em 0 1.4em;
 }
-.bt-bar div {
+.bt-sum {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  white-space: nowrap;
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+  margin-top: 0.3em;
+}
+.bt-sum i {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.4em;
+  border: 2px solid var(--ink);
+  vertical-align: -0.08em;
 }
 .bt-open {
   background: #f2c14e;

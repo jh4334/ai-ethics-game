@@ -68,8 +68,10 @@ export const leaveSeat = () => write(SEAT_KEY, { ...(read(SEAT_KEY) as Seat | nu
 export async function join(code: string): Promise<{ seat: Seat; fresh: boolean } | null> {
   if (!isCode(code) || (await rpc("village_exists", { p_code: code })) !== true) return null;
   const old = read(SEAT_KEY) as Seat | null;
-  const fresh = old?.code !== code || typeof old.device !== "string";
-  const seat = { code, device: fresh ? crypto.randomUUID() : old.device, at: Date.now() };
+  const fresh = old?.code !== code;
+  // 다른 수업에 갔다 돌아와도 한 수업에 두 표가 되지 않게, 기기 번호는 바꾸지 않는다
+  const device = typeof old?.device === "string" ? old.device : crypto.randomUUID();
+  const seat = { code, device, at: Date.now() };
   write(SEAT_KEY, seat);
   return { seat, fresh };
 }

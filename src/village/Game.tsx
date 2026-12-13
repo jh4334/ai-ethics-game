@@ -90,9 +90,11 @@ const facing = (from: Pt, to: Pt): Dir => {
   const dy = to.y - from.y;
   return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
 };
-const canStand = (x: number, y: number) =>
+const canStand = (x: number, y: number, night: boolean) =>
   [-5, 5].every((dx) =>
-    [-3, 3].every((dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE))),
+    [-3, 3].every(
+      (dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE), night),
+    ),
   );
 const readSave = () => {
   try {
@@ -270,8 +272,9 @@ export function Game() {
         const len = Math.hypot(vx, vy) || 1;
         const nx = w.pos.x + (vx / len) * d;
         const ny = w.pos.y + (vy / len) * d;
-        if (canStand(nx, w.pos.y)) w.pos = { x: nx, y: w.pos.y };
-        if (canStand(w.pos.x, ny)) w.pos = { x: w.pos.x, y: ny };
+        const dark = live.current.prog.phase === "night";
+        if (canStand(nx, w.pos.y, dark)) w.pos = { x: nx, y: w.pos.y };
+        if (canStand(w.pos.x, ny, dark)) w.pos = { x: w.pos.x, y: ny };
         return vx !== 0 || vy !== 0;
       }
       const next = w.path[0];
@@ -302,6 +305,20 @@ export function Game() {
 
     const clampCam = (v: number, view: number, size: number) =>
       Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따른다. 칸이 바뀔 때만 다시 찾는다. */
+    let leadFor = "";
+    let lead: Pt | null = null;
+    const leadTo = (to: Pt): Pt | null => {
+      if (far(center(to), w.pos) < 60) return null;
+      const at = toTile(w.pos);
+      const key = [at.x, at.y, to.x, to.y].join();
+      if (key !== leadFor) {
+        leadFor = key;
+        const path = findPath(at, to, true);
+        lead = path[Math.min(3, path.length - 1)] ?? null;
+      }
+      return lead;
+    };
     let raf = 0;
     let last = performance.now();
     let walked = 0;
@@ -340,6 +357,7 @@ export function Game() {
         morning,
         night,
         beacon: walking ? beacon : null,
+        lead: walking && beacon ? leadTo(beacon) : null,
         hillEmpty: morning && p.first?.choice === "open",
         marks: walking ? marks : [],
         keeperMark:
@@ -397,12 +415,14 @@ export function Game() {
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
     });
     const goal = !hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit];
-    w.path = findPath(toTile(w.pos), goal);
+    w.path = findPath(toTile(w.pos), goal, prog.phase === "night");
     w.goal = hit ?? null;
   };
 
   const [startMsg, setStartMsg] = useState("");
   const [restarting, setRestarting] = useState(false);
+  /** 수업 코드를 확인하는 동안 시작하면, 늦게 온 답이 하던 화면을 비워 버린다 */
+  const [joining, setJoining] = useState(false);
   /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
   const startOver = async () => {
     const old = saved ?? prog;
@@ -485,6 +505,7 @@ export function Game() {
           <fieldset className="bv-lock" disabled={restarting}>
             <Join
               seat={seat}
+              onBusy={setJoining}
               onSeat={(s, fresh) => {
                 setSeat(s);
                 if (!fresh) return;
@@ -505,13 +526,17 @@ export function Game() {
           </fieldset>
           <div className="bv-row">
             {saved && (
-              <button className="bv-main" disabled={restarting} onClick={() => start(saved)}>
+              <button
+                className="bv-main"
+                disabled={restarting || joining}
+                onClick={() => start(saved)}
+              >
                 이어서 하기
               </button>
             )}
             <button
               className={saved ? "" : "bv-main"}
-              disabled={restarting}
+              disabled={restarting || joining}
               onClick={() => void startOver()}
             >
               {saved ? "처음부터" : "마을로 들어가기"}

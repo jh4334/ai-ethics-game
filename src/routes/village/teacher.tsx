@@ -36,20 +36,23 @@ export const Route = createFileRoute("/village/teacher")({
 const SIDES: Choice[] = ["open", "closed"];
 const POLL_MS = 3000;
 
-function Bar({ label, counts }: { label: string; counts: Counts }) {
+/** waiting: 집계를 아직 한 번도 못 받아서 0명인지 알 수 없다 */
+function Bar({ label, counts, waiting }: { label: string; counts: Counts; waiting: boolean }) {
   return (
     <>
       <h2>{label}</h2>
-      <div className="bt-bar">
+      <p className="bt-sum">
+        {SIDES.map((s) => (
+          <span key={s}>
+            <i className={`bt-${s}`} />
+            {CHOICES[s].short} {waiting ? "–" : sideTotal(counts, s)}명
+          </span>
+        ))}
+      </p>
+      <div className="bt-bar" aria-hidden="true">
         {SIDES.map((s) => {
           const n = sideTotal(counts, s);
-          return (
-            n > 0 && (
-              <div key={s} className={`bt-${s}`} style={{ flex: `${n} 1 0` }}>
-                {CHOICES[s].short} {n}명
-              </div>
-            )
-          );
+          return n > 0 && <div key={s} className={`bt-${s}`} style={{ flex: `${n} 1 0` }} />;
         })}
       </div>
     </>
@@ -92,7 +95,7 @@ function useLive(room: Room | null) {
   return { live: live && room && live.code === room.code ? live.tally : null, link };
 }
 
-function RoomSign({ room, link }: { room: Room; link: LinkState }) {
+function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waiting: boolean }) {
   // 어느 수업의 QR인지 함께 둔다. 수업이 바뀐 첫 화면에 앞 수업 QR이 보이지 않게.
   const [qr, setQr] = useState({ code: "", img: "" });
   const url = `${window.location.origin}/village?c=${room.code}`;
@@ -117,7 +120,10 @@ function RoomSign({ room, link }: { room: Room; link: LinkState }) {
         </strong>
         <p>QR을 찍거나, 학생 화면에서 숫자를 넣으면 들어옵니다.</p>
         <p role="status">
-          {link === "lost" && "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다."}
+          {link === "lost" &&
+            (waiting
+              ? "연결이 끊겨 집계를 아직 받지 못했습니다. 다시 받는 중입니다."
+              : "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다.")}
           {link === "gone" && "지워진 수업입니다. 새 수업을 열어 주세요."}
         </p>
       </div>
@@ -191,6 +197,7 @@ function Teacher() {
     setRound("before");
   };
 
+  const waiting = !!room && !live;
   const tally: Tally = room ? (live ?? emptyTally()) : hand;
 
   return (
@@ -218,10 +225,10 @@ function Teacher() {
         </div>
       </header>
       {msg && <p role="alert">{msg}</p>}
-      {room && <RoomSign room={room} link={link} />}
+      {room && <RoomSign room={room} link={link} waiting={waiting} />}
 
-      <Bar label="토론 전" counts={tally.before} />
-      {round === "after" && <Bar label="토론 후" counts={tally.after} />}
+      <Bar label="토론 전" counts={tally.before} waiting={waiting} />
+      {round === "after" && <Bar label="토론 후" counts={tally.after} waiting={waiting} />}
       {round === "after" && live && <p className="bt-moved">선택을 바꾼 사람 {live.moved}명</p>}
 
       <h2>{round === "before" ? "토론 전" : "토론 후"}에 고른 까닭</h2>
@@ -244,7 +251,7 @@ function Teacher() {
                     −
                   </button>
                 )}
-                <output>{tally[round][r]}</output>
+                <output>{waiting ? "–" : tally[round][r]}</output>
                 {!room && (
                   <button
                     aria-label={`${REASONS[r].label}: 한 명 더하기`}

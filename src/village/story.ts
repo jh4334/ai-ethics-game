@@ -228,7 +228,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       kind: "given",
       who: "보리",
       lines: [
-        "여기 숨어도 소용없어. 등불이 다 보고 있잖아.",
+        "어젯밤에 마당에서 숨었는데, 등불이 또 “찾았다!” 했어.",
         "숨바꼭질? 이제 안 해. 숨을 데가 없는걸.",
       ],
       note: "보리의 숨바꼭질",
@@ -266,8 +266,8 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       kind: "kept",
       who: "보리",
       lines: [
-        "나 아까 숨었는데 아무도 못 찾았어! 진짜로!",
-        "밤엔 아빠랑 같이 나가야 하지만… 낮에는 내가 일등이야.",
+        "어젯밤에 마당에서 숨었는데 아무도 못 찾았어! 진짜로!",
+        "멀리는 아빠랑 같이 가야 하지만… 숨는 건 내가 일등이야.",
       ],
       note: "보리의 숨바꼭질",
     },

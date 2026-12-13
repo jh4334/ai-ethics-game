@@ -111,13 +111,15 @@ export const SCENE_AT: Record<SceneId, Pt> = {
 export const solid: boolean[][] = ground.map((row, y) =>
   row.map((g, x) => g === "water" || g === "cliff" || x < 3 || x > MW - 4 || y < 3 || y > MH - 3),
 );
-for (const t of [...trees, ...lamps, ...Object.values(NPCS)]) put(solid, t.x, t.y, true);
+for (const t of [...trees, ...lamps]) put(solid, t.x, t.y, true);
 for (const h of houses)
   for (let x = h.x; x < h.x + h.w; x++) for (let y = h.y - 1; y <= h.y; y++) put(solid, x, y, true);
 for (const dx of [0, 1]) put(solid, KEEPER_POS.x + dx, KEEPER_POS.y, true);
 
-export const blocked = (tx: number, ty: number) =>
-  tx < 0 || ty < 0 || tx >= MW || ty >= MH || (solid[ty]?.[tx] ?? true);
+const people = Object.values(NPCS);
+/** 밤에는 마을 사람이 집에 있으므로 서 있던 자리도 지나갈 수 있다 */
+export const blocked = (tx: number, ty: number, night = false) =>
+  (solid[ty]?.[tx] ?? true) || (!night && people.some((n) => n.x === tx && n.y === ty));
 export const toTile = (p: Pt): Pt => ({ x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE) });
 export const center = (t: Pt): Pt => ({ x: t.x * TILE + 8, y: t.y * TILE + 9 });
 
@@ -129,7 +131,7 @@ const STEPS = [
 ] as const;
 
 /** 목표 칸(막혔으면 가장 가까운 닿을 수 있는 칸)까지의 길. 첫 칸은 지금 서 있는 칸. */
-export function findPath(from: Pt, goal: Pt): Pt[] {
+export function findPath(from: Pt, goal: Pt, night = false): Pt[] {
   const key = (p: Pt) => p.y * MW + p.x;
   const prev = new Map<number, Pt | null>([[key(from), null]]);
   const queue = [from];
@@ -140,7 +142,7 @@ export function findPath(from: Pt, goal: Pt): Pt[] {
     if (dist(best) === 0) break;
     for (const [dx, dy] of STEPS) {
       const n = { x: p.x + dx, y: p.y + dy };
-      if (blocked(n.x, n.y) || prev.has(key(n))) continue;
+      if (blocked(n.x, n.y, night) || prev.has(key(n))) continue;
       prev.set(key(n), p);
       queue.push(n);
     }
