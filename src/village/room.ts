@@ -83,15 +83,22 @@ const enqueue = <T>(run: () => Promise<T>) => {
   return result;
 };
 
+/** DB 수정안(docs/village-db-v2.sql)을 적용하기 전에는 없는 함수다. 없으면 건너뛴다. */
+const rpcV2 = (fn: string, args: Record<string, unknown>) =>
+  rpc(fn, args).catch((e: unknown) => {
+    if (!String(e).includes(": 404")) throw e;
+  });
+const wipe = (seat: Seat) =>
+  rpcV2("village_restart", { p_code: seat.code, p_chapter: CHAPTER, p_device: seat.device });
+
 /** 같은 수업에서 처음부터 다시 하면 이 기기가 낸 표를 지운다 */
-export const restart = (seat: Seat) =>
-  enqueue(() =>
-    rpc("village_restart", { p_code: seat.code, p_chapter: CHAPTER, p_device: seat.device }),
-  );
+export const restart = (seat: Seat) => enqueue(() => wipe(seat));
 
 /** 토론 전 답, 토론 후 답을 순서대로 보낸다. 여러 번 보내도 결과가 같다. 없는 수업이면 false. */
 export function send(seat: Seat, first: Answer, last: Answer | undefined) {
   const run = async () => {
+    // 아직 토론 전이면, 이 기기가 예전에 낸 토론 후 표가 남아 있지 않게 먼저 지운다
+    if (!last) await wipe(seat);
     for (const [round, a] of [
       ["before", first],
       ["after", last],
@@ -128,6 +135,9 @@ export function loadRoom(): Room | null {
   return r && isCode(r.code) && typeof r.key === "string" ? r : null;
 }
 export const closeRoom = () => write(ROOM_KEY, null);
+/** 선생님이 떠난 수업을 닫는다. 남은 학생에게는 “수업을 찾을 수 없어요”가 뜬다. 실패해도 30일 뒤 지워진다. */
+export const endRoom = (room: Room) =>
+  rpcV2("village_close", { p_code: room.code, p_key: room.key }).catch(() => undefined);
 export const saveRoom = (room: Room) => write(ROOM_KEY, room);
 
 export async function openRoom(): Promise<Room> {

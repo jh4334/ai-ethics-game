@@ -306,6 +306,13 @@ export function Game() {
     const clampCam = (v: number, view: number, size: number) =>
       Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따르고, 몇 걸음 안 남으면 없다. */
+    const clear = (a: Pt, b: Pt) => {
+      const [p, q] = [center(a), center(b)];
+      const n = Math.ceil(far(p, q) / 4);
+      return Array.from({ length: n + 1 }, (_, i) => i / n).every((k) =>
+        canStand(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, true),
+      );
+    };
     let leadFor = "";
     let lead: Pt | null = null;
     const leadTo = (to: Pt): Pt | null => {
@@ -314,7 +321,13 @@ export function Game() {
       if (key !== leadFor) {
         leadFor = key;
         const path = findPath(at, to, true);
-        lead = path.length > 5 ? (path[3] ?? null) : null;
+        lead =
+          path.length > 3
+            ? (path
+                .slice(1, 5)
+                .filter((p) => clear(at, p))
+                .at(-1) ?? null)
+            : null;
       }
       return lead;
     };
@@ -374,6 +387,8 @@ export function Game() {
       const k = KEYS[e.code];
       if (k) {
         e.preventDefault();
+        // 걷기 시작하면 아까 누른 버튼을 놓는다. 스페이스가 그 버튼을 또 누르지 않게.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (!w.keys.includes(k)) w.keys.push(k);
         return;
       }
@@ -447,20 +462,13 @@ export function Game() {
       setStartMsg("예전 답을 지우는 중…");
       try {
         await restart(seat);
-      } catch (e) {
-        // DB에 지우기 기능이 아직 없으면(수정안 적용 전) 예전처럼 그냥 시작한다
-        if (!String(e).includes(": 404")) {
-          keep(old);
-          setRestarting(false);
-          setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
-          return;
-        }
+      } catch {
+        keep(old);
+        setRestarting(false);
+        setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
+        return;
       }
       setRestarting(false);
-    } else if (seat) {
-      // 다른 수업에 갔다 돌아온 기기는 기록이 없어도 예전 표가 남아 있을 수 있다.
-      // 새 답보다 먼저 줄을 서므로 기다리지 않는다.
-      restart(seat).catch(() => undefined);
     }
     setStartMsg("");
     start(newProgress());

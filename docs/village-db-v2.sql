@@ -4,6 +4,7 @@
 -- 3) 토론 전 답이 실제로 바뀌었을 때만 토론 후 답을 지운다(이어 하기로 다시 보낼 때 토론 후 답이 사라지던 문제).
 -- 4) 같은 수업에서 '처음부터'를 누르면 그 기기의 표를 모두 지운다(village_restart).
 -- 5) 30일이 지난 수업은 선생님 화면에서도 닫힌 것으로 보인다(학생은 못 들어오는데 코드만 보이던 문제).
+-- 6) 선생님이 새 코드나 손들기로 바꾸면 쓰던 수업을 닫는다(village_close). 열쇠가 맞을 때만 지운다.
 -- 남은 한계: 로그인이 없어서, 수업 코드를 아는 사람이 기기 번호를 꾸며 정원(100표)을 채우는 것은 막을 수 없다.
 --   그럴 때는 선생님이 새 코드를 연다.
 -- 남은 한계: '처음부터'로 표를 지운 직후 응답만 끊기고 학생이 '이어서 하기'를 고르면 예전 표 1장이 다시 생길 수 있다.
@@ -100,3 +101,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   where c.code = p_code and c.teacher_key = p_key
     and c.created_at > now() - interval '30 days'
 $$;
+
+create or replace function public.village_close(p_code text, p_key uuid)
+returns void language sql security definer set search_path = '' as $$
+  delete from public.village_classes where code = p_code and teacher_key = p_key
+$$;
+revoke execute on function public.village_close(text, uuid) from public;
+grant execute on function public.village_close(text, uuid) to anon, authenticated;

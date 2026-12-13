@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Eye } from "@/village/parts";
 import {
   closeRoom,
+  endRoom,
   fetchTally,
   loadRoom,
   ONLINE,
@@ -171,8 +172,7 @@ function Teacher() {
   };
 
   const open = async () => {
-    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업의 결과는 다시 볼 수 없어요."))
-      return;
+    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
     if (ticket.current < 0) ticket.current = 0;
     const mine = ++ticket.current;
     setBusy(true);
@@ -180,6 +180,7 @@ function Teacher() {
     try {
       const r = await openRoom();
       if (mine !== ticket.current || ticket.current < 0) return;
+      if (room) void endRoom(room);
       saveRoom(r);
       setRoom(r);
       setRound("before");
@@ -190,9 +191,10 @@ function Teacher() {
     setBusy(false);
   };
   const toHand = () => {
-    if (!window.confirm("손들기로 바꿀까요? 이 수업의 결과는 다시 볼 수 없어요.")) return;
+    if (!window.confirm("손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
     ticket.current++;
     setBusy(false);
+    if (room) void endRoom(room);
     closeRoom();
     setRoom(null);
   };
@@ -288,9 +290,9 @@ function Teacher() {
             손을 들게 하고 +를 눌러 셉니다.
           </li>
           <li>
-            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 모두 같은 쪽을 골랐다면 까닭이 다른
-            친구끼리 만나, 한 사람이 마을에서 반대쪽 이야기를 한 사람이 되어 묻습니다. 어느 쪽도
-            정답이라고 말하지 않습니다.
+            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 모두 같은 쪽을 골랐다면 옆 친구와 짝을
+            지어, 한 사람이 카드에 적힌 질문을 읽고 반대쪽이 되어 묻습니다. 어느 쪽도 정답이라고
+            말하지 않습니다.
           </li>
           <li>
             5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께

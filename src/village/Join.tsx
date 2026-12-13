@@ -21,6 +21,9 @@ export function Join({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
+  /** 주소의 코드는 들어간 다음이나 칸을 고칠 때 지운다. 확인 도중 새로고침해도 예전 수업으로 가지 않게. */
+  const dropQr = () =>
+    window.history.replaceState(window.history.state, "", window.location.pathname);
   const enter = async (value: string) => {
     if (value.length < 6) return setMsg("숫자 여섯 개를 모두 넣어 주세요.");
     setBusy(true);
@@ -28,8 +31,10 @@ export function Join({
     setMsg("");
     try {
       const r = await join(value);
-      if (r) onSeat(r.seat, r.fresh);
-      else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
+      if (r) {
+        dropQr();
+        onSeat(r.seat, r.fresh);
+      } else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
     } catch {
       setMsg(
         "인터넷 연결을 확인하고 다시 눌러 주세요. 칸을 비우고 시작하면 선생님 화면에는 답이 안 보여요.",
@@ -42,13 +47,14 @@ export function Join({
   useEffect(() => {
     if (!ONLINE) return;
     const fromQr = cleanCode(new URLSearchParams(window.location.search).get("c") ?? "");
-    // 주소에 코드가 남으면, 나간 뒤 첫 화면으로 돌아올 때 다시 들어가 버린다
-    if (fromQr) window.history.replaceState(window.history.state, "", window.location.pathname);
     const old = loadSeat();
     if (fromQr.length === 6 && old?.code !== fromQr) {
       setCode(fromQr);
       void enter(fromQr);
-    } else if (old) onSeat(old, false);
+    } else {
+      if (fromQr) dropQr();
+      if (old) onSeat(old, false);
+    }
     // 처음 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -80,7 +86,10 @@ export function Join({
       <input
         id="bv-code"
         value={code}
-        onChange={(e) => setCode(cleanCode(e.target.value))}
+        onChange={(e) => {
+          dropQr();
+          setCode(cleanCode(e.target.value));
+        }}
         inputMode="numeric"
         autoComplete="off"
         placeholder="숫자 6개"
