@@ -194,8 +194,16 @@ function Teacher() {
     if (!window.confirm("손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
     ticket.current++;
     setBusy(false);
-    if (room) void endRoom(room);
-    closeRoom();
+    if (room) {
+      void endRoom(room);
+      closeRoom(room);
+    }
+    if (
+      SIDES.some((s) => sideTotal(hand.before, s) + sideTotal(hand.after, s) > 0) &&
+      window.confirm("예전에 손들기로 센 숫자가 남아 있어요. 지우고 0부터 셀까요?")
+    )
+      save(emptyTally());
+    setRound("before");
     setRoom(null);
   };
   const resetHand = () => {

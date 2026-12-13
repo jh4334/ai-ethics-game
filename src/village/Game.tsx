@@ -306,30 +306,29 @@ export function Game() {
     const clampCam = (v: number, view: number, size: number) =>
       Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따르고, 몇 걸음 안 남으면 없다. */
-    const clear = (a: Pt, b: Pt) => {
-      const [p, q] = [center(a), center(b)];
-      const n = Math.ceil(far(p, q) / 4);
+    const clear = (p: Pt, q: Pt) => {
+      const n = Math.ceil(far(p, q) / 4) || 1;
       return Array.from({ length: n + 1 }, (_, i) => i / n).every((k) =>
         canStand(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, true),
       );
     };
     let leadFor = "";
-    let lead: Pt | null = null;
+    let path: Pt[] = [];
     const leadTo = (to: Pt): Pt | null => {
       const at = toTile(w.pos);
       const key = [at.x, at.y, to.x, to.y].join();
       if (key !== leadFor) {
         leadFor = key;
-        const path = findPath(at, to, true);
-        lead =
-          path.length > 3
-            ? (path
-                .slice(1, 5)
-                .filter((p) => clear(at, p))
-                .at(-1) ?? null)
-            : null;
+        path = findPath(at, to, true);
       }
-      return lead;
+      if (path.length <= 3) return null;
+      // 모서리에 걸려 있으면 먼저 지금 칸의 가운데로 비켜서게 한다
+      return (
+        path
+          .slice(1, 5)
+          .filter((p) => clear(w.pos, center(p)))
+          .at(-1) ?? at
+      );
     };
     let raf = 0;
     let last = performance.now();
@@ -426,7 +425,7 @@ export function Game() {
     // 밤에는 화살표가 깜박과 겹칠 수 있어서, 누른 곳으로 걷기만 한다
     const hit = (prog.phase === "night" ? [] : SPOTS).find((s) => {
       const q = spotPos(s);
-      const [half, tall] = s === "keeper" ? [20, 84] : [14, 44];
+      const [half, tall] = s === "keeper" ? [20, 96] : [14, 46];
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
     });
     const goal = !hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit];

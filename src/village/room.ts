@@ -134,7 +134,10 @@ export function loadRoom(): Room | null {
   const r = read(ROOM_KEY) as Room | null;
   return r && isCode(r.code) && typeof r.key === "string" ? r : null;
 }
-export const closeRoom = () => write(ROOM_KEY, null);
+/** 다른 탭에서 이미 새 수업을 열었으면 그 열쇠는 남긴다 */
+export const closeRoom = (room: Room) => {
+  if (loadRoom()?.code === room.code) write(ROOM_KEY, null);
+};
 /** 선생님이 떠난 수업을 닫는다. 남은 학생에게는 “수업을 찾을 수 없어요”가 뜬다. 실패해도 30일 뒤 지워진다. */
 export const endRoom = (room: Room) =>
   rpcV2("village_close", { p_code: room.code, p_key: room.key }).catch(() => undefined);

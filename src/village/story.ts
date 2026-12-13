@@ -258,7 +258,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       who: "두루",
       lines: [
         "어젯밤에 끝까지 불렀어. 처음으로!",
-        "아무도 안 들으니까 되더라. 언젠가는… 들려줄지도 몰라.",
+        "등불이 안 본다고 생각하니까 되더라. 언젠가는… 들려줄지도 몰라.",
       ],
       note: "언덕에서 들리는 두루의 노래",
     },

@@ -34,11 +34,21 @@ export function Join({
       if (r) {
         dropQr();
         onSeat(r.seat, r.fresh);
-      } else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
+      } else {
+        // 선생님이 닫은 수업이면 자리도 잊는다
+        if (loadSeat()?.code === value) leaveSeat();
+        setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
+      }
     } catch {
-      setMsg(
-        "인터넷 연결을 확인하고 다시 눌러 주세요. 칸을 비우고 시작하면 선생님 화면에는 답이 안 보여요.",
-      );
+      // 이미 들어와 있던 수업이면, 인터넷이 끊겨도 하던 것을 이어서 한다
+      const old = loadSeat();
+      if (old?.code === value) {
+        dropQr();
+        onSeat(old, false);
+      } else
+        setMsg(
+          "인터넷 연결을 확인하고 다시 눌러 주세요. 칸을 비우고 시작하면 선생님 화면에는 답이 안 보여요.",
+        );
     }
     setBusy(false);
     onBusy(false);
@@ -48,7 +58,7 @@ export function Join({
     if (!ONLINE) return;
     const fromQr = cleanCode(new URLSearchParams(window.location.search).get("c") ?? "");
     const old = loadSeat();
-    if (fromQr.length === 6 && old?.code !== fromQr) {
+    if (fromQr.length === 6) {
       setCode(fromQr);
       void enter(fromQr);
     } else {
@@ -90,6 +100,7 @@ export function Join({
           dropQr();
           setCode(cleanCode(e.target.value));
         }}
+        readOnly={busy}
         inputMode="numeric"
         autoComplete="off"
         placeholder="숫자 6개"
