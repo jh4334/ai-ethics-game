@@ -43,6 +43,7 @@ import {
   KEEPER,
   MORNING,
   NIGHT,
+  NIGHT_TO,
   NIGHT_WALK,
   NPC_NAMES,
   NPC_TALK,
@@ -130,6 +131,9 @@ export function Game() {
   soundRef.current = sound;
 
   useEffect(() => setSaved(readSave()), []);
+  // 수업 확인은 늦게 끝나므로, 그때의 저장 기록을 읽는다
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
 
   const update = (p: Progress) => {
     setProg(p);
@@ -446,7 +450,7 @@ export function Game() {
 
   const objective = {
     gather: readiness(prog) === "ready" ? "광장의 깜박에게 가서 정하기" : "마을 사람들 이야기 듣기",
-    night: `밤길 걷기 ${strolled(prog)}/${NIGHT_LEN} · 반짝이는 곳으로`,
+    night: `밤길 ${strolled(prog)}/${NIGHT_LEN} · ${NIGHT_TO[strolled(prog)] ?? ""}`,
     morning: allSeen(prog)
       ? "광장의 깜박에게 돌아가기"
       : `달라진 마을 둘러보기 ${prog.seen.length}/${SCENE_IDS.length}`,
@@ -486,15 +490,16 @@ export function Game() {
                 if (!fresh) return;
                 // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
                 setProg(newProgress());
-                setSaved((v) => {
-                  if (!(v?.first && v.room !== s?.code)) return v;
-                  try {
-                    localStorage.removeItem(SAVE_KEY);
-                  } catch {
-                    // 저장이 막힌 브라우저
-                  }
-                  return null;
-                });
+                setStartMsg("");
+                const old = savedRef.current;
+                if (!old?.first || old.room === s?.code) return;
+                try {
+                  localStorage.removeItem(SAVE_KEY);
+                } catch {
+                  // 저장이 막힌 브라우저
+                }
+                setSaved(null);
+                setStartMsg("이 수업에 들어오기 전에 고른 답은 보낼 수 없어서, 처음부터 시작해요.");
               }}
             />
           </fieldset>

@@ -59,7 +59,7 @@ export const NPC_TALK: Record<NpcId, { reason: ReasonId; lines: string[]; again:
     lines: [
       "어젯밤 보리가 안개 속으로 들어갔어. 이름을 불러도 대답이 없더라.",
       "깜박이 알려 줬어. “연못 옆 세 번째 등불 아래.” 딱 3분 걸렸지.",
-      "나도 누가 날 계속 보는 건 싫어. 그래도 그 3분은, 못 바꿔.",
+      "나도 누가 날 계속 보는 건 싫어. 그래도 깜박이 안 봤으면 보리를 그렇게 빨리 못 찾았어.",
     ],
     again: "등불이 없었다면 나는 지금도 숲을 뒤지고 있을 거야.",
   },
@@ -174,6 +174,13 @@ export const NIGHT_WALK: Record<Choice, Line[][]> = {
   ],
 };
 
+/** 밤길 안내: 지도의 NIGHT_STOPS와 같은 순서 */
+export const NIGHT_TO = [
+  "왼쪽 아래 연못가로",
+  "위쪽 계단을 올라 언덕으로",
+  "오른쪽 아래 빵집 앞으로",
+];
+
 /** 토론 카드: 내 선택 때문에 무언가를 잃은 사람이 묻는다 */
 export const DEBATE: Record<Choice, { who: string; ask: string }> = {
   open: { who: "두루", ask: "마을은 안전해졌어. 그런데 나는 이제 어디서 노래해?" },
@@ -220,7 +227,10 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
     bori: {
       kind: "given",
       who: "보리",
-      lines: ["여기선 작게 말해야 돼. 등불이 듣잖아.", "숨바꼭질? 이제 안 해. 재미없어졌어."],
+      lines: [
+        "여기 숨어도 소용없어. 등불이 다 보고 있잖아.",
+        "숨바꼭질? 이제 안 해. 숨을 데가 없는걸.",
+      ],
       note: "보리의 숨바꼭질",
     },
   },
@@ -230,7 +240,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       who: "한솔",
       lines: [
         "한숨도 못 잤어. 문 앞에 앉아 있었거든.",
-        "보리 방문에 방울을 달았어. 밤엔 못 나가게. 보리가 많이 울더라.",
+        "이제 밤에는 꼭 같이 나가기로 보리랑 약속했어. 그래도 자꾸 깨더라.",
       ],
       note: "보리네 식구가 마음 놓고 자던 밤",
     },
@@ -239,7 +249,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       who: "단추 할머니",
       lines: [
         "어젯밤엔 문 앞까지만 나갔다가 들어왔단다.",
-        "넘어지면 아침까지 아무도 모를 테니까. 괜찮다, 괜찮아.",
+        "같이 걸어 줄 사람을 찾아봐야겠구나. 혼자 걷는 게 참 좋았는데.",
       ],
       note: "단추 할머니의 밤 산책",
     },
@@ -257,7 +267,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       who: "보리",
       lines: [
         "나 아까 숨었는데 아무도 못 찾았어! 진짜로!",
-        "밤엔 못 나가지만… 낮에는 내가 일등이야.",
+        "밤엔 아빠랑 같이 나가야 하지만… 낮에는 내가 일등이야.",
       ],
       note: "보리의 숨바꼭질",
     },

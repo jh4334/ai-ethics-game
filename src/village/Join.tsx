@@ -24,7 +24,9 @@ export function Join({
       if (r) onSeat(r.seat, r.fresh);
       else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요.");
     } catch {
-      setMsg("인터넷 연결을 확인해 주세요. 코드 없이 시작해도 돼요.");
+      setMsg(
+        "인터넷 연결을 확인하고 다시 넣어 주세요. 코드 없이 하면 선생님 화면에는 답이 안 보여요.",
+      );
     }
     setBusy(false);
   };
@@ -78,7 +80,7 @@ export function Join({
       />
       <button disabled={busy}>{busy ? "확인 중" : "들어가기"}</button>
       <span id="bv-join-msg" role="status">
-        {msg}
+        {msg || "선생님이 알려 준 코드가 있으면 먼저 넣어요."}
       </span>
     </form>
   );

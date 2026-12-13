@@ -224,6 +224,7 @@ function Teacher() {
       {round === "after" && <Bar label="토론 후" counts={tally.after} />}
       {round === "after" && live && <p className="bt-moved">선택을 바꾼 사람 {live.moved}명</p>}
 
+      <h2>{round === "before" ? "토론 전" : "토론 후"}에 고른 까닭</h2>
       <div className="bt-cols">
         {SIDES.map((s) => (
           <section key={s}>

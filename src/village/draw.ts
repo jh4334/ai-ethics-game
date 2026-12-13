@@ -424,6 +424,28 @@ function bubble(c: Ctx, f: Frame, x: number, y: number, hot: boolean) {
   for (let i = -1; i < 2; i++) px(c, INK, X - 1 + i * 4, Y - 1, 2, 2);
 }
 
+/** 갈 곳이 화면 밖이면 내 둘레에 방향을 가리키는 화살표를 띄운다 */
+function pointer(c: Ctx, f: Frame, to: Pt) {
+  const a = Math.atan2(to.y - f.player.y, to.x - f.player.x);
+  const r = 34 + Math.sin(f.t * 5) * 2;
+  c.save();
+  c.translate(f.player.x - f.cam.x + Math.cos(a) * r, f.player.y - f.cam.y - 10 + Math.sin(a) * r);
+  c.rotate(a);
+  for (const [color, s] of [
+    [INK, 13],
+    ["#f2c14e", 9],
+  ] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(s, 0);
+    c.lineTo(-s, -s * 0.7);
+    c.lineTo(-s * 0.4, 0);
+    c.lineTo(-s, s * 0.7);
+    c.fill();
+  }
+  c.restore();
+}
+
 export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
   const { t } = f;
   c.imageSmoothingEnabled = false;
@@ -484,6 +506,8 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
     px(c, "#fff3c4", X - r, Y, r * 2 + 1, 1);
     px(c, "#fff3c4", X, Y - r, 1, r * 2 + 1);
     px(c, "#f2c14e", X - 1, Y - 1, 3, 3);
+    // 위쪽 40칸은 목표 안내 글에 가린다
+    if (X < 8 || X > f.w - 8 || Y < 40 || Y > f.h - 8) pointer(c, f, p);
   }
   for (const p of f.marks) bubble(c, f, center(p).x, center(p).y - 36, false);
   if (f.keeperMark) bubble(c, f, KEEPER_X, KEEPER_Y - 76, true);
