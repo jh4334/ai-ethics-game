@@ -305,17 +305,16 @@ export function Game() {
 
     const clampCam = (v: number, view: number, size: number) =>
       Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
-    /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따른다. 칸이 바뀔 때만 다시 찾는다. */
+    /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따르고, 몇 걸음 안 남으면 없다. */
     let leadFor = "";
     let lead: Pt | null = null;
     const leadTo = (to: Pt): Pt | null => {
-      if (far(center(to), w.pos) < 60) return null;
       const at = toTile(w.pos);
       const key = [at.x, at.y, to.x, to.y].join();
       if (key !== leadFor) {
         leadFor = key;
         const path = findPath(at, to, true);
-        lead = path[Math.min(3, path.length - 1)] ?? null;
+        lead = path.length > 5 ? (path[3] ?? null) : null;
       }
       return lead;
     };
@@ -409,7 +408,8 @@ export function Game() {
     const w = world.current;
     const x = (e.clientX - box.left) / w.scale + w.cam.x;
     const y = (e.clientY - box.top) / w.scale + w.cam.y;
-    const hit = (prog.phase === "night" ? (["keeper"] as Spot[]) : SPOTS).find((s) => {
+    // 밤에는 화살표가 깜박과 겹칠 수 있어서, 누른 곳으로 걷기만 한다
+    const hit = (prog.phase === "night" ? [] : SPOTS).find((s) => {
       const q = spotPos(s);
       const [half, tall] = s === "keeper" ? [20, 84] : [14, 44];
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
@@ -423,6 +423,10 @@ export function Game() {
   const [restarting, setRestarting] = useState(false);
   /** 수업 코드를 확인하는 동안 시작하면, 늦게 온 답이 하던 화면을 비워 버린다 */
   const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  /** 코드를 적어 놓고 시작 버튼을 누르면, 먼저 그 수업에 들어간다 */
+  const startBy = (run: () => void) =>
+    code && !seat ? { type: "submit" as const, form: "bv-join" } : { onClick: run };
   /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
   const startOver = async () => {
     const old = saved ?? prog;
@@ -453,6 +457,10 @@ export function Game() {
         }
       }
       setRestarting(false);
+    } else if (seat) {
+      // 다른 수업에 갔다 돌아온 기기는 기록이 없어도 예전 표가 남아 있을 수 있다.
+      // 새 답보다 먼저 줄을 서므로 기다리지 않는다.
+      restart(seat).catch(() => undefined);
     }
     setStartMsg("");
     start(newProgress());
@@ -505,6 +513,8 @@ export function Game() {
           <fieldset className="bv-lock" disabled={restarting}>
             <Join
               seat={seat}
+              code={code}
+              setCode={setCode}
               onBusy={setJoining}
               onSeat={(s, fresh) => {
                 setSeat(s);
@@ -529,7 +539,7 @@ export function Game() {
               <button
                 className="bv-main"
                 disabled={restarting || joining}
-                onClick={() => start(saved)}
+                {...startBy(() => start(saved))}
               >
                 이어서 하기
               </button>
@@ -537,7 +547,7 @@ export function Game() {
             <button
               className={saved ? "" : "bv-main"}
               disabled={restarting || joining}
-              onClick={() => void startOver()}
+              {...startBy(() => void startOver())}
             >
               {saved ? "처음부터" : "마을로 들어가기"}
             </button>

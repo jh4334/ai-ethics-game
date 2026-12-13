@@ -459,6 +459,11 @@
   padding: 1em 1.2em;
   margin-bottom: 1.4em;
 }
+@media (max-width: 480px) {
+  .bt-room {
+    flex-wrap: wrap;
+  }
+}
 .bt-room img {
   width: clamp(130px, 15vw, 260px);
   height: auto;

@@ -240,7 +240,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
       who: "한솔",
       lines: [
         "한숨도 못 잤어. 문 앞에 앉아 있었거든.",
-        "이제 밤에는 꼭 같이 나가기로 보리랑 약속했어. 그래도 자꾸 깨더라.",
+        "이제 밤에는 꼭 같이 나가기로 보리랑 약속했어. 그래도 마음이 안 놓이더라.",
       ],
       note: "보리네 식구가 마음 놓고 자던 밤",
     },
@@ -276,7 +276,7 @@ export const MORNING: Record<Choice, Record<SceneId, Scene>> = {
 export const SCENE_IDS: SceneId[] = ["hansol", "danchu", "hill", "bori"];
 
 export const QUESTIONS = [
-  "나와 다르게 고른 친구의 까닭 중에서 가장 고개가 끄덕여진 것은?",
+  "나와 까닭이 다른 친구의 말 중에서 가장 고개가 끄덕여진 것은?",
   "내 선택 때문에 무언가를 잃은 사람에게 뭐라고 말해 줄까?",
   "“길 잃었을 때만 눈을 뜨기”로 하면 해결될까? 길을 잃었는지는 누가, 어떻게 정할까?",
   "우리 동네나 학교에도 ‘깜박의 눈’ 같은 것이 있을까?",

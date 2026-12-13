@@ -110,6 +110,12 @@ function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waitin
     };
   }, [url, room.code]);
   const img = qr.code === room.code ? qr.img : "";
+  if (link === "gone")
+    return (
+      <section className="bt-room">
+        <p role="status">지워진 수업입니다. 위의 ‘새 코드’를 눌러 새 수업을 열어 주세요.</p>
+      </section>
+    );
   return (
     <section className="bt-room">
       {img && <img src={img} alt="학생 화면으로 가는 QR 코드" />}
@@ -124,7 +130,6 @@ function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waitin
             (waiting
               ? "연결이 끊겨 집계를 아직 받지 못했습니다. 다시 받는 중입니다."
               : "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다.")}
-          {link === "gone" && "지워진 수업입니다. 새 수업을 열어 주세요."}
         </p>
       </div>
     </section>
@@ -283,7 +288,9 @@ function Teacher() {
             손을 들게 하고 +를 눌러 셉니다.
           </li>
           <li>
-            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 어느 쪽도 정답이라고 말하지 않습니다.
+            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 모두 같은 쪽을 골랐다면 까닭이 다른
+            친구끼리 만나, 한 사람이 마을에서 반대쪽 이야기를 한 사람이 되어 묻습니다. 어느 쪽도
+            정답이라고 말하지 않습니다.
           </li>
           <li>
             5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께

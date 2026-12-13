@@ -5,15 +5,19 @@ import { cleanCode, join, leaveSeat, loadSeat, ONLINE, type Seat } from "./room"
 /** 첫 화면의 수업 코드 칸. DB가 꺼져 있으면 아무것도 보이지 않는다. */
 export function Join({
   seat,
+  code,
+  setCode,
   onBusy,
   onSeat,
 }: {
   seat: Seat | null;
+  /** 칸에 적힌 숫자. 시작 버튼도 적힌 코드로 먼저 들어가야 해서 밖에 둔다 */
+  code: string;
+  setCode: (code: string) => void;
   onBusy: (busy: boolean) => void;
   /** fresh: 이 기기가 처음 들어온 수업 */
   onSeat: (s: Seat | null, fresh: boolean) => void;
 }) {
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -25,10 +29,10 @@ export function Join({
     try {
       const r = await join(value);
       if (r) onSeat(r.seat, r.fresh);
-      else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요.");
+      else setMsg("없는 코드예요. 숫자를 다시 확인해 주세요. 코드 없이 하려면 칸을 비워요.");
     } catch {
       setMsg(
-        "인터넷 연결을 확인하고 다시 넣어 주세요. 코드 없이 하면 선생님 화면에는 답이 안 보여요.",
+        "인터넷 연결을 확인하고 다시 눌러 주세요. 칸을 비우고 시작하면 선생님 화면에는 답이 안 보여요.",
       );
     }
     setBusy(false);
@@ -71,7 +75,7 @@ export function Join({
     void enter(code);
   };
   return (
-    <form className="bv-join" onSubmit={submit}>
+    <form id="bv-join" className="bv-join" onSubmit={submit}>
       <label htmlFor="bv-code">수업 코드</label>
       <input
         id="bv-code"
