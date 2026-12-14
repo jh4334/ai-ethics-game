@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Eye } from "@/village/parts";
 import {
   closeRoom,
+  endRoom,
   fetchTally,
   loadRoom,
   ONLINE,
@@ -36,20 +37,23 @@ export const Route = createFileRoute("/village/teacher")({
 const SIDES: Choice[] = ["open", "closed"];
 const POLL_MS = 3000;
 
-function Bar({ label, counts }: { label: string; counts: Counts }) {
+/** waiting: 집계를 아직 한 번도 못 받아서 0명인지 알 수 없다 */
+function Bar({ label, counts, waiting }: { label: string; counts: Counts; waiting: boolean }) {
   return (
     <>
       <h2>{label}</h2>
-      <div className="bt-bar">
+      <p className="bt-sum">
+        {SIDES.map((s) => (
+          <span key={s}>
+            <i className={`bt-${s}`} />
+            {CHOICES[s].short} {waiting ? "–" : sideTotal(counts, s)}명
+          </span>
+        ))}
+      </p>
+      <div className="bt-bar" aria-hidden="true">
         {SIDES.map((s) => {
           const n = sideTotal(counts, s);
-          return (
-            n > 0 && (
-              <div key={s} className={`bt-${s}`} style={{ flex: `${n} 1 0` }}>
-                {CHOICES[s].short} {n}명
-              </div>
-            )
-          );
+          return n > 0 && <div key={s} className={`bt-${s}`} style={{ flex: `${n} 1 0` }} />;
         })}
       </div>
     </>
@@ -72,7 +76,10 @@ function useLive(room: Room | null) {
         try {
           const t = await fetchTally(room);
           if (off) return;
-          if (!t) return setLink("gone");
+          if (!t) {
+            setLive(null);
+            return setLink("gone");
+          }
           setLive({ code: room.code, tally: t });
           setLink("ok");
         } catch {
@@ -92,7 +99,7 @@ function useLive(room: Room | null) {
   return { live: live && room && live.code === room.code ? live.tally : null, link };
 }
 
-function RoomSign({ room, link }: { room: Room; link: LinkState }) {
+function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waiting: boolean }) {
   // 어느 수업의 QR인지 함께 둔다. 수업이 바뀐 첫 화면에 앞 수업 QR이 보이지 않게.
   const [qr, setQr] = useState({ code: "", img: "" });
   const url = `${window.location.origin}/village?c=${room.code}`;
@@ -107,6 +114,12 @@ function RoomSign({ room, link }: { room: Room; link: LinkState }) {
     };
   }, [url, room.code]);
   const img = qr.code === room.code ? qr.img : "";
+  if (link === "gone")
+    return (
+      <section className="bt-room">
+        <p role="status">지워진 수업입니다. 위의 ‘새 코드’를 눌러 새 수업을 열어 주세요.</p>
+      </section>
+    );
   return (
     <section className="bt-room">
       {img && <img src={img} alt="학생 화면으로 가는 QR 코드" />}
@@ -117,8 +130,10 @@ function RoomSign({ room, link }: { room: Room; link: LinkState }) {
         </strong>
         <p>QR을 찍거나, 학생 화면에서 숫자를 넣으면 들어옵니다.</p>
         <p role="status">
-          {link === "lost" && "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다."}
-          {link === "gone" && "지워진 수업입니다. 새 수업을 열어 주세요."}
+          {link === "lost" &&
+            (waiting
+              ? "연결이 끊겨 집계를 아직 받지 못했습니다. 다시 받는 중입니다."
+              : "연결이 끊겼습니다. 아래는 마지막으로 받은 숫자입니다.")}
         </p>
       </div>
     </section>
@@ -160,8 +175,7 @@ function Teacher() {
   };
 
   const open = async () => {
-    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업의 결과는 다시 볼 수 없어요."))
-      return;
+    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
     if (ticket.current < 0) ticket.current = 0;
     const mine = ++ticket.current;
     setBusy(true);
@@ -169,6 +183,7 @@ function Teacher() {
     try {
       const r = await openRoom();
       if (mine !== ticket.current || ticket.current < 0) return;
+      if (room) void endRoom(room);
       saveRoom(r);
       setRoom(r);
       setRound("before");
@@ -179,10 +194,19 @@ function Teacher() {
     setBusy(false);
   };
   const toHand = () => {
-    if (!window.confirm("손들기로 바꿀까요? 이 수업의 결과는 다시 볼 수 없어요.")) return;
+    if (!window.confirm("손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
     ticket.current++;
     setBusy(false);
-    closeRoom();
+    if (room) {
+      void endRoom(room);
+      closeRoom(room);
+    }
+    if (
+      SIDES.some((s) => sideTotal(hand.before, s) + sideTotal(hand.after, s) > 0) &&
+      window.confirm("예전에 손들기로 센 숫자가 남아 있어요. 지우고 0부터 셀까요?")
+    )
+      save(emptyTally());
+    setRound("before");
     setRoom(null);
   };
   const resetHand = () => {
@@ -191,6 +215,7 @@ function Teacher() {
     setRound("before");
   };
 
+  const waiting = !!room && !live;
   const tally: Tally = room ? (live ?? emptyTally()) : hand;
 
   return (
@@ -218,12 +243,13 @@ function Teacher() {
         </div>
       </header>
       {msg && <p role="alert">{msg}</p>}
-      {room && <RoomSign room={room} link={link} />}
+      {room && <RoomSign room={room} link={link} waiting={waiting} />}
 
-      <Bar label="토론 전" counts={tally.before} />
-      {round === "after" && <Bar label="토론 후" counts={tally.after} />}
+      <Bar label="토론 전" counts={tally.before} waiting={waiting} />
+      {round === "after" && <Bar label="토론 후" counts={tally.after} waiting={waiting} />}
       {round === "after" && live && <p className="bt-moved">선택을 바꾼 사람 {live.moved}명</p>}
 
+      <h2>{round === "before" ? "토론 전" : "토론 후"}에 고른 까닭</h2>
       <div className="bt-cols">
         {SIDES.map((s) => (
           <section key={s}>
@@ -243,7 +269,7 @@ function Teacher() {
                     −
                   </button>
                 )}
-                <output>{tally[round][r]}</output>
+                <output>{waiting ? "–" : tally[round][r]}</output>
                 {!room && (
                   <button
                     aria-label={`${REASONS[r].label}: 한 명 더하기`}
@@ -275,7 +301,9 @@ function Teacher() {
             손을 들게 하고 +를 눌러 셉니다.
           </li>
           <li>
-            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 어느 쪽도 정답이라고 말하지 않습니다.
+            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 모두 같은 쪽을 골랐다면 옆 친구와 짝을
+            지어, 한 사람이 카드에 적힌 질문을 읽고 반대쪽이 되어 묻습니다. 어느 쪽도 정답이라고
+            말하지 않습니다.
           </li>
           <li>
             5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께

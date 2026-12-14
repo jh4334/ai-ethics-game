@@ -15,7 +15,16 @@ import {
   startDiscuss,
   stroll,
 } from "@/village/state";
-import { MORNING, REASON_IDS, REASONS, SCENE_IDS, type Choice, type NpcId } from "@/village/story";
+import {
+  MORNING,
+  NIGHT_TO,
+  NIGHT_WALK,
+  REASON_IDS,
+  REASONS,
+  SCENE_IDS,
+  type Choice,
+  type NpcId,
+} from "@/village/story";
 import { add, emptyTally, parseTally, sideTotal } from "@/village/tally";
 
 const SIDES: Choice[] = ["open", "closed"];
@@ -88,8 +97,16 @@ describe("깜박마을: 진행", () => {
 });
 
 describe("깜박마을: 지도", () => {
+  it("밤에는 사람이 서 있던 자리도 지나간다", () => {
+    for (const { x, y } of Object.values(NPCS)) {
+      expect(blocked(x, y)).toBe(true);
+      expect(blocked(x, y, true)).toBe(false);
+    }
+  });
   it("모든 사람과 깜박 바로 옆까지 걸어갈 수 있다", () => {
     expect(blocked(START.x, START.y)).toBe(false);
+    for (const s of SIDES) expect(NIGHT_WALK[s]).toHaveLength(NIGHT_STOPS.length);
+    expect(NIGHT_TO).toHaveLength(NIGHT_STOPS.length);
     for (const s of NIGHT_STOPS) expect(findPath(START, s).at(-1)).toEqual(s);
     for (const p of [...Object.values(NPCS), KEEPER_POS]) {
       const end = findPath(START, p).at(-1)!;

@@ -352,6 +352,8 @@ export interface Frame {
   night: boolean;
   /** 밤길에서 다음에 갈 곳 */
   beacon: Pt | null;
+  /** 갈 곳이 멀 때, 길을 따라 몇 걸음 앞의 자리 */
+  lead: Pt | null;
   /** 두루가 떠나고 악보만 남은 언덕 */
   hillEmpty: boolean;
   marks: Pt[];
@@ -424,6 +426,35 @@ function bubble(c: Ctx, f: Frame, x: number, y: number, hot: boolean) {
   for (let i = -1; i < 2; i++) px(c, INK, X - 1 + i * 4, Y - 1, 2, 2);
 }
 
+/** 화살표를 띄울 자리(지도 좌표). 누르면 가리키는 칸으로 걷게 하려고 밖에서도 쓴다. */
+export function pointerAt(player: Pt, lead: Pt, r = 34): Pt {
+  const to = center(lead);
+  const a = Math.atan2(to.y - player.y, to.x - player.x);
+  return { x: player.x + Math.cos(a) * r, y: player.y - 10 + Math.sin(a) * r };
+}
+/** 걸어갈 방향을 가리키는 화살표를 내 둘레에 띄운다 */
+function pointer(c: Ctx, f: Frame, lead: Pt) {
+  const to = center(lead);
+  const at = pointerAt(f.player, lead, 34 + Math.sin(f.t * 5) * 2);
+  const a = Math.atan2(to.y - f.player.y, to.x - f.player.x);
+  c.save();
+  c.translate(at.x - f.cam.x, at.y - f.cam.y);
+  c.rotate(a);
+  for (const [color, s] of [
+    [INK, 13],
+    ["#f2c14e", 9],
+  ] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(s, 0);
+    c.lineTo(-s, -s * 0.7);
+    c.lineTo(-s * 0.4, 0);
+    c.lineTo(-s, s * 0.7);
+    c.fill();
+  }
+  c.restore();
+}
+
 export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
   const { t } = f;
   c.imageSmoothingEnabled = false;
@@ -485,6 +516,7 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
     px(c, "#fff3c4", X, Y - r, 1, r * 2 + 1);
     px(c, "#f2c14e", X - 1, Y - 1, 3, 3);
   }
+  if (f.lead) pointer(c, f, f.lead);
   for (const p of f.marks) bubble(c, f, center(p).x, center(p).y - 36, false);
   if (f.keeperMark) bubble(c, f, KEEPER_X, KEEPER_Y - 76, true);
 }

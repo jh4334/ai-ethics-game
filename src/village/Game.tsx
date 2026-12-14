@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 
-import { drawFrame, renderGround, type Dir } from "./draw";
+import { drawFrame, pointerAt, renderGround, type Dir } from "./draw";
 import { Join } from "./Join";
 import {
   blocked,
@@ -19,7 +19,7 @@ import {
   type Pt,
 } from "./map";
 import { Card, Eye, Talk } from "./parts";
-import { loadSeat, restart, type Seat } from "./room";
+import { restart, type Seat } from "./room";
 import {
   allSeen,
   dawn,
@@ -43,6 +43,7 @@ import {
   KEEPER,
   MORNING,
   NIGHT,
+  NIGHT_TO,
   NIGHT_WALK,
   NPC_NAMES,
   NPC_TALK,
@@ -89,19 +90,15 @@ const facing = (from: Pt, to: Pt): Dir => {
   const dy = to.y - from.y;
   return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
 };
-const canStand = (x: number, y: number) =>
+const canStand = (x: number, y: number, night: boolean) =>
   [-5, 5].every((dx) =>
-    [-3, 3].every((dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE))),
+    [-3, 3].every(
+      (dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE), night),
+    ),
   );
 const readSave = () => {
   try {
-    const p = parseProgress(localStorage.getItem(SAVE_KEY));
-    // 업데이트 전 기록에는 수업 코드가 없다. 이 기기가 들어가 있는 수업에서 하던 기록으로 본다.
-    const seat = loadSeat();
-    if (!p?.first || p.room !== undefined || !seat) return p;
-    const moved = { ...p, room: seat.code };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(moved));
-    return moved;
+    return parseProgress(localStorage.getItem(SAVE_KEY));
   } catch {
     return null;
   }
@@ -122,6 +119,8 @@ export function Game() {
     keys: [] as Dir[],
     path: [] as Pt[],
     goal: null as Spot | null,
+    /** 지금 화살표가 가리키는 칸 */
+    lead: null as Pt | null,
     cam: { x: 0, y: 0 },
     scale: 3,
   });
@@ -130,6 +129,9 @@ export function Game() {
   soundRef.current = sound;
 
   useEffect(() => setSaved(readSave()), []);
+  /** 다른 수업에서(또는 코드 없이) 고른 답이 있는 기록은 이 수업에서 이어서 하지 않는다 */
+  const elsewhere = !!(seat && saved?.first && saved.room !== seat.code);
+  const resume = elsewhere ? null : saved;
 
   const update = (p: Progress) => {
     setProg(p);
@@ -266,8 +268,9 @@ export function Game() {
         const len = Math.hypot(vx, vy) || 1;
         const nx = w.pos.x + (vx / len) * d;
         const ny = w.pos.y + (vy / len) * d;
-        if (canStand(nx, w.pos.y)) w.pos = { x: nx, y: w.pos.y };
-        if (canStand(w.pos.x, ny)) w.pos = { x: w.pos.x, y: ny };
+        const dark = live.current.prog.phase === "night";
+        if (canStand(nx, w.pos.y, dark)) w.pos = { x: nx, y: w.pos.y };
+        if (canStand(w.pos.x, ny, dark)) w.pos = { x: w.pos.x, y: ny };
         return vx !== 0 || vy !== 0;
       }
       const next = w.path[0];
@@ -298,6 +301,31 @@ export function Game() {
 
     const clampCam = (v: number, view: number, size: number) =>
       Math.round(size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    /** 화살표가 가리킬 자리. 절벽이나 집을 돌아가도록 실제 길을 따르고, 몇 걸음 안 남으면 없다. */
+    const clear = (p: Pt, q: Pt) => {
+      const n = Math.ceil(far(p, q) / 4) || 1;
+      return Array.from({ length: n + 1 }, (_, i) => i / n).every((k) =>
+        canStand(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, true),
+      );
+    };
+    let leadFor = "";
+    let path: Pt[] = [];
+    const leadTo = (to: Pt): Pt | null => {
+      const at = toTile(w.pos);
+      const key = [at.x, at.y, to.x, to.y].join();
+      if (key !== leadFor) {
+        leadFor = key;
+        path = findPath(at, to, true);
+      }
+      if (path.length <= 3) return null;
+      // 모서리에 걸려 있으면 먼저 지금 칸의 가운데로 비켜서게 한다
+      return (
+        path
+          .slice(1, 5)
+          .filter((p) => clear(w.pos, center(p)))
+          .at(-1) ?? at
+      );
+    };
     let raf = 0;
     let last = performance.now();
     let walked = 0;
@@ -316,6 +344,7 @@ export function Game() {
       const walking = u.kind === "walk";
       const beacon = night ? (NIGHT_STOPS[strolled(p)] ?? null) : null;
       if (walking && beacon && far(center(beacon), w.pos) < 22) live.current.arrive();
+      w.lead = walking && beacon ? leadTo(beacon) : null;
       const marks = night
         ? []
         : morning
@@ -336,6 +365,7 @@ export function Game() {
         morning,
         night,
         beacon: walking ? beacon : null,
+        lead: w.lead,
         hillEmpty: morning && p.first?.choice === "open",
         marks: walking ? marks : [],
         keeperMark:
@@ -353,6 +383,8 @@ export function Game() {
       const k = KEYS[e.code];
       if (k) {
         e.preventDefault();
+        // 걷기 시작하면 아까 누른 버튼을 놓는다. 스페이스가 그 버튼을 또 누르지 않게.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (!w.keys.includes(k)) w.keys.push(k);
         return;
       }
@@ -387,18 +419,26 @@ export function Game() {
     const w = world.current;
     const x = (e.clientX - box.left) / w.scale + w.cam.x;
     const y = (e.clientY - box.top) / w.scale + w.cam.y;
-    const hit = (prog.phase === "night" ? (["keeper"] as Spot[]) : SPOTS).find((s) => {
+    // 밤에는 화살표가 깜박과 겹칠 수 있어서, 누른 곳으로 걷기만 한다
+    const hit = (prog.phase === "night" ? [] : SPOTS).find((s) => {
       const q = spotPos(s);
-      const [half, tall] = s === "keeper" ? [20, 84] : [14, 44];
+      const [half, tall] = s === "keeper" ? [20, 96] : [14, 46];
       return Math.abs(x - q.x) < half && y > q.y - tall && y < q.y + 10;
     });
-    const goal = !hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit];
-    w.path = findPath(toTile(w.pos), goal);
+    const onArrow = w.lead && far(pointerAt(w.pos, w.lead), { x, y }) < 15 ? w.lead : null;
+    const goal = onArrow ?? (!hit ? toTile({ x, y }) : hit === "keeper" ? KEEPER_POS : NPCS[hit]);
+    w.path = findPath(toTile(w.pos), goal, prog.phase === "night");
     w.goal = hit ?? null;
   };
 
   const [startMsg, setStartMsg] = useState("");
   const [restarting, setRestarting] = useState(false);
+  /** 수업 코드를 확인하는 동안 시작하면, 늦게 온 답이 하던 화면을 비워 버린다 */
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  /** 코드를 적어 놓고 시작 버튼을 누르면, 먼저 그 수업에 들어간다 */
+  const startBy = (run: () => void) =>
+    code && !seat ? { type: "submit" as const, form: "bv-join" } : { onClick: run };
   /** 같은 수업에서 처음부터 다시 하면, 예전 표를 지운 다음에 시작한다 */
   const startOver = async () => {
     const old = saved ?? prog;
@@ -419,14 +459,11 @@ export function Game() {
       setStartMsg("예전 답을 지우는 중…");
       try {
         await restart(seat);
-      } catch (e) {
-        // DB에 지우기 기능이 아직 없으면(수정안 적용 전) 예전처럼 그냥 시작한다
-        if (!String(e).includes(": 404")) {
-          keep(old);
-          setRestarting(false);
-          setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
-          return;
-        }
+      } catch {
+        keep(old);
+        setRestarting(false);
+        setStartMsg("인터넷 연결을 확인하고 다시 눌러 주세요.");
+        return;
       }
       setRestarting(false);
     }
@@ -446,7 +483,7 @@ export function Game() {
 
   const objective = {
     gather: readiness(prog) === "ready" ? "광장의 깜박에게 가서 정하기" : "마을 사람들 이야기 듣기",
-    night: `밤길 걷기 ${strolled(prog)}/${NIGHT_LEN} · 반짝이는 곳으로`,
+    night: `밤길 ${strolled(prog)}/${NIGHT_LEN} · ${NIGHT_TO[strolled(prog)] ?? ""}`,
     morning: allSeen(prog)
       ? "광장의 깜박에게 돌아가기"
       : `달라진 마을 둘러보기 ${prog.seen.length}/${SCENE_IDS.length}`,
@@ -479,40 +516,32 @@ export function Game() {
           <h1>깜박마을</h1>
           <p>1장. 등불의 눈</p>
           <fieldset className="bv-lock" disabled={restarting}>
-            <Join
-              seat={seat}
-              onSeat={(s, fresh) => {
-                setSeat(s);
-                if (!fresh) return;
-                // 앞사람이 끝낸 기록이 새 수업으로 가지 않게 한다
-                setProg(newProgress());
-                setSaved((v) => {
-                  if (!(v?.first && v.room !== s?.code)) return v;
-                  try {
-                    localStorage.removeItem(SAVE_KEY);
-                  } catch {
-                    // 저장이 막힌 브라우저
-                  }
-                  return null;
-                });
-              }}
-            />
+            <Join seat={seat} code={code} setCode={setCode} onBusy={setJoining} onSeat={setSeat} />
           </fieldset>
           <div className="bv-row">
-            {saved && (
-              <button className="bv-main" disabled={restarting} onClick={() => start(saved)}>
+            {resume && (
+              <button
+                className="bv-main"
+                disabled={restarting || joining}
+                {...startBy(() => start(resume))}
+              >
                 이어서 하기
               </button>
             )}
             <button
-              className={saved ? "" : "bv-main"}
-              disabled={restarting}
-              onClick={() => void startOver()}
+              className={resume ? "" : "bv-main"}
+              disabled={restarting || joining}
+              {...startBy(() => void startOver())}
             >
-              {saved ? "처음부터" : "마을로 들어가기"}
+              {resume ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
           {startMsg && <p role="status">{startMsg}</p>}
+          {elsewhere && (
+            <small>
+              이 수업에 들어오기 전에 하던 기록이 있어요. 마을로 들어가면 지워지고 처음부터 해요.
+            </small>
+          )}
           <small>가고 싶은 곳을 누르면 걸어가요. 키보드는 방향키와 스페이스.</small>
           <Link to="/village/teacher">선생님 화면</Link>
         </section>
