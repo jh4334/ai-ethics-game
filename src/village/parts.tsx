@@ -71,10 +71,23 @@ export function Talk({
   );
 }
 
+/** 한 칸짜리 점들을 SVG 길로 */
+const dots = (pts: string) =>
+  pts
+    .split(" ")
+    .map((p) => `M${p.replace(",", " ")}h1v1h-1z`)
+    .join("");
+/** 선택마다의 그림: 뜬 눈, 감은 눈, 편지 봉투, 연필 */
 const EYES: Record<Choice, string> = {
   open: "M4 1h8v1H4zM2 2h2v1H2zM12 2h2v1h-2zM1 3h1v4H1zM14 3h1v4h-1zM2 7h2v1H2zM12 7h2v1h-2zM4 8h8v1H4zM6 3h4v4H6z",
   closed:
     "M1 4h1v1H1zM14 4h1v1h-1zM2 5h2v1H2zM12 5h2v1h-2zM4 6h8v1H4zM3 7h1v1H3zM7 8h2v1H7zM12 7h1v1h-1z",
+  write:
+    "M2 1h12v1H2zM2 8h12v1H2zM2 2h1v6H2zM13 2h1v6h-1z" +
+    dots("3,2 4,3 5,4 6,5 7,6 8,6 9,5 10,4 11,3 12,2"),
+  self:
+    "M6 8h8v1H6z" +
+    dots("2,8 3,7 4,6 5,5 6,4 7,3 8,2 9,1 3,8 4,7 5,6 6,5 7,4 8,3 9,2 10,1 10,2 11,2"),
 };
 export function Eye({ choice }: { choice: Choice }) {
   return (

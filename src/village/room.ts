@@ -1,6 +1,6 @@
 import type { Answer } from "./state";
 import { emptyTally, type Tally } from "./tally";
-import { REASON_IDS } from "./story";
+import { REASON_IDS, type ChapterNo } from "./story";
 
 /**
  * 수업 코드로 답을 모으는 통신. DB 함수는 docs/village-db.sql 에 있다.
@@ -9,8 +9,6 @@ import { REASON_IDS } from "./story";
 const URL_BASE = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 const KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
 export const ONLINE = Boolean(URL_BASE && KEY);
-
-const CHAPTER = 1;
 
 async function rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
   if (!URL_BASE || !KEY) throw new Error("DB가 연결되지 않았다");
@@ -90,19 +88,19 @@ const rpcV2 = (fn: string, args: Record<string, unknown>) =>
     if (!String(e).includes(": 404")) throw e;
   });
 /** round를 주면 그때 낸 표만 지운다 */
-const wipe = (seat: Seat, round: "after" | null) =>
+const wipe = (seat: Seat, ch: ChapterNo, round: "after" | null) =>
   rpcV2("village_restart", {
     p_code: seat.code,
-    p_chapter: CHAPTER,
+    p_chapter: ch,
     p_device: seat.device,
     p_round: round,
   });
 
-/** 같은 수업에서 처음부터 다시 하면 이 기기가 낸 표를 지운다 */
-export const restart = (seat: Seat) => enqueue(() => wipe(seat, null));
+/** 같은 수업에서 처음부터 다시 하면 이 기기가 그 장에 낸 표를 지운다 */
+export const restart = (seat: Seat, ch: ChapterNo) => enqueue(() => wipe(seat, ch, null));
 
 /** 토론 전 답, 토론 후 답을 순서대로 보낸다. 여러 번 보내도 결과가 같다. 없는 수업이면 false. */
-export function send(seat: Seat, first: Answer, last: Answer | undefined) {
+export function send(seat: Seat, ch: ChapterNo, first: Answer, last: Answer | undefined) {
   const run = async () => {
     for (const [round, a] of [
       ["before", first],
@@ -111,7 +109,7 @@ export function send(seat: Seat, first: Answer, last: Answer | undefined) {
       if (!a) continue;
       const ok = await rpc("village_vote", {
         p_code: seat.code,
-        p_chapter: CHAPTER,
+        p_chapter: ch,
         p_round: round,
         p_device: seat.device,
         p_choice: a.choice,
@@ -120,7 +118,7 @@ export function send(seat: Seat, first: Answer, last: Answer | undefined) {
       if (ok !== true) return false;
     }
     // 아직 토론 전이면, 이 기기가 예전에 낸 토론 후 표가 남아 있지 않게 지운다
-    if (!last) await wipe(seat, "after");
+    if (!last) await wipe(seat, ch, "after");
     return true;
   };
   return enqueue(run);
@@ -166,5 +164,5 @@ export function parseLive(v: unknown): LiveTally | null {
     for (const r of REASON_IDS) t[round][r] = Number(raw[round]?.[r] ?? 0);
   return { ...t, moved: Number(raw.moved ?? 0) };
 }
-export const fetchTally = async (room: Room) =>
-  parseLive(await rpc("village_tally", { p_code: room.code, p_key: room.key, p_chapter: CHAPTER }));
+export const fetchTally = async (room: Room, ch: ChapterNo) =>
+  parseLive(await rpc("village_tally", { p_code: room.code, p_key: room.key, p_chapter: ch }));

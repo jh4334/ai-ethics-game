@@ -26,10 +26,12 @@ import {
   decide,
   hear,
   newProgress,
+  keepChapter,
+  loadChapter,
   parseProgress,
   readiness,
   reasonsFor,
-  SAVE_KEY,
+  saveKey,
   see,
   startDiscuss,
   stroll,
@@ -38,18 +40,20 @@ import {
   type Progress,
 } from "./state";
 import {
+  CHAPTER_NOS,
+  CHAPTERS,
+  chapterTitle,
   CHOICES,
-  INTRO,
   KEEPER,
   MORNING,
   NIGHT,
   NIGHT_TO,
   NIGHT_WALK,
   NPC_NAMES,
-  NPC_TALK,
-  REASON_IDS,
+  reasonIds,
   REASONS,
-  SCENE_IDS,
+  sceneIds,
+  type ChapterNo,
   type Choice,
   type Line,
   type NpcId,
@@ -96,9 +100,9 @@ const canStand = (x: number, y: number, night: boolean) =>
       (dy) => !blocked(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE), night),
     ),
   );
-const readSave = () => {
+const readSave = (ch: ChapterNo) => {
   try {
-    return parseProgress(localStorage.getItem(SAVE_KEY));
+    return parseProgress(localStorage.getItem(saveKey(ch)), ch);
   } catch {
     return null;
   }
@@ -107,12 +111,18 @@ const readSave = () => {
 export function Game() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ui, setUi] = useState<Ui>({ kind: "title" });
-  const [prog, setProg] = useState<Progress>(newProgress);
+  const [ch, setCh] = useState<ChapterNo>(1);
+  const [prog, setProg] = useState<Progress>(() => newProgress(1));
   const [saved, setSaved] = useState<Progress | null>(null);
   const [sound, setSound] = useState(true);
   const [seat, setSeat] = useState<Seat | null>(null);
   // 다른 수업에서 고른 답은 지금 수업으로 보내지 않는다
-  const sendState = useSend(seat && prog.room === seat.code ? seat : null, prog.first, prog.last);
+  const sendState = useSend(
+    seat && prog.room === seat.code ? seat : null,
+    prog.ch,
+    prog.first,
+    prog.last,
+  );
   const world = useRef({
     pos: center(START),
     dir: "down" as Dir,
@@ -128,7 +138,19 @@ export function Game() {
   const soundRef = useRef(sound);
   soundRef.current = sound;
 
-  useEffect(() => setSaved(readSave()), []);
+  // 선생님 QR에 적힌 장, 없으면 이 기기에서 지난번에 고른 장으로 시작한다
+  useEffect(() => {
+    const n = loadChapter();
+    keepChapter(n);
+    setCh(n);
+  }, []);
+  // 장을 바꾸면 그 장의 기록을 읽는다. 다른 장에서 하던 것은 화면에서 비운다.
+  useEffect(() => {
+    setSaved(readSave(ch));
+    setProg(newProgress(ch));
+  }, [ch]);
+  /** 답을 아직 못 보냈으면 장을 바꾸지 못한다. 바꾸면 다시 보내기가 멈춘다. */
+  const unsent = sendState === "sending" || sendState === "retry";
   /** 다른 수업에서(또는 코드 없이) 고른 답이 있는 기록은 이 수업에서 이어서 하지 않는다 */
   const elsewhere = !!(seat && saved?.first && saved.room !== seat.code);
   const resume = elsewhere ? null : saved;
@@ -136,7 +158,7 @@ export function Game() {
   const update = (p: Progress) => {
     setProg(p);
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(p));
+      localStorage.setItem(saveKey(p.ch), JSON.stringify(p));
     } catch {
       // 저장이 막힌 브라우저에서도 게임은 계속된다
     }
@@ -175,7 +197,7 @@ export function Game() {
       else if (r === "other") say(KEEPER.needOther);
       else
         talk(
-          KEEPER.ready.map((text) => ({ who: "깜박", text })),
+          CHAPTERS[prog.ch].ready.map((text) => ({ who: "깜박", text })),
           () => setUi({ kind: "choose" }),
         );
     } else if (prog.phase === "morning") {
@@ -194,7 +216,7 @@ export function Game() {
     if (s === "keeper") return meetKeeper();
     if (prog.phase === "night") return;
     const who = NPC_NAMES[s];
-    const n = NPC_TALK[s];
+    const n = CHAPTERS[prog.ch].talk[s];
     if (prog.phase === "gather") {
       if (prog.heard.includes(n.reason)) return talk([{ who, text: n.again }]);
       return talk(
@@ -209,14 +231,13 @@ export function Game() {
         },
       );
     }
-    const id = SCENE_IDS.find((x) => SCENE_AT[x] === NPCS[s]);
-    if (!id || !prog.first) return talk([{ who, text: n.again }]);
-    const sc = MORNING[prog.first.choice][id];
+    const sc = prog.first && MORNING[prog.first.choice].find((x) => SCENE_AT[x.at] === NPCS[s]);
+    if (!sc) return talk([{ who, text: n.again }]);
     const mark = sc.kind === "kept" ? "지킨 것" : "내준 것";
     talk(
       [...sc.lines.map((text) => ({ who: sc.who, text })), { text: `${mark}: ${sc.note}` }],
       () => {
-        update(see(prog, id));
+        update(see(prog, sc.at));
         walk();
       },
     );
@@ -348,10 +369,12 @@ export function Game() {
       const marks = night
         ? []
         : morning
-          ? SCENE_IDS.filter((s) => p.phase === "morning" && !p.seen.includes(s)).map(
-              (s) => SCENE_AT[s],
-            )
-          : NPC_IDS.filter((n) => !p.heard.includes(NPC_TALK[n].reason)).map((n) => NPCS[n]);
+          ? sceneIds(p.ch)
+              .filter((s) => p.phase === "morning" && !p.seen.includes(s))
+              .map((s) => SCENE_AT[s])
+          : NPC_IDS.filter((n) => !p.heard.includes(CHAPTERS[p.ch].talk[n].reason)).map(
+              (n) => NPCS[n],
+            );
       drawFrame(c, base, {
         cam: w.cam,
         w: cv.width,
@@ -445,11 +468,11 @@ export function Game() {
     if (seat && old.first && old.room === seat.code) {
       // 예전 기록의 다시 보내기를 먼저 멈추고 기기 저장도 비운다.
       // 지우는 도중 화면을 나갔다 와도 지운 표가 되살아나지 않게.
-      setProg(newProgress());
+      setProg(newProgress(ch));
       const keep = (v: Progress | null) => {
         try {
-          if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v));
-          else localStorage.removeItem(SAVE_KEY);
+          if (v) localStorage.setItem(saveKey(ch), JSON.stringify(v));
+          else localStorage.removeItem(saveKey(ch));
         } catch {
           // 저장이 막힌 브라우저
         }
@@ -458,7 +481,7 @@ export function Game() {
       setRestarting(true);
       setStartMsg("예전 답을 지우는 중…");
       try {
-        await restart(seat);
+        await restart(seat, ch);
       } catch {
         keep(old);
         setRestarting(false);
@@ -468,13 +491,13 @@ export function Game() {
       setRestarting(false);
     }
     setStartMsg("");
-    start(newProgress());
+    start(newProgress(ch));
   };
 
   const start = (p: Progress) => {
     toStart("up");
     update(p);
-    if (p.phase === "gather" && !p.heard.length) talk(INTRO);
+    if (p.phase === "gather" && !p.heard.length) talk(CHAPTERS[p.ch].intro);
     else if (p.phase === "discuss" || p.phase === "done") setUi({ kind: "card" });
     else if (p.phase === "night" && p.first && strolled(p) >= NIGHT_LEN)
       setUi({ kind: "night", choice: p.first.choice });
@@ -486,7 +509,7 @@ export function Game() {
     night: `밤길 ${strolled(prog)}/${NIGHT_LEN} · ${NIGHT_TO[strolled(prog)] ?? ""}`,
     morning: allSeen(prog)
       ? "광장의 깜박에게 돌아가기"
-      : `달라진 마을 둘러보기 ${prog.seen.length}/${SCENE_IDS.length}`,
+      : `달라진 마을 둘러보기 ${prog.seen.length}/${sceneIds(prog.ch).length}`,
     discuss: "친구들과 이야기한 뒤 깜박에게 가기",
     done: "깜박에게 가면 내 기록을 볼 수 있다",
   }[prog.phase];
@@ -504,7 +527,7 @@ export function Game() {
           <p>{objective}</p>
           <div>
             <button onClick={() => setUi({ kind: "notes" })} disabled={ui.kind !== "walk"}>
-              들은 이야기 {prog.heard.length}/{REASON_IDS.length}
+              들은 이야기 {prog.heard.length}/{reasonIds(prog.ch).length}
             </button>
             <button onClick={() => setSound(!sound)}>소리 {sound ? "끄기" : "켜기"}</button>
           </div>
@@ -514,7 +537,22 @@ export function Game() {
       {ui.kind === "title" && (
         <section className="bv-title">
           <h1>깜박마을</h1>
-          <p>1장. 등불의 눈</p>
+          <div className="bv-chapters" role="group" aria-label="이야기 고르기">
+            {CHAPTER_NOS.map((n) => (
+              <button
+                key={n}
+                aria-pressed={ch === n}
+                disabled={restarting || joining || (unsent && ch !== n)}
+                onClick={() => {
+                  keepChapter(n);
+                  setCh(n);
+                  setStartMsg("");
+                }}
+              >
+                {chapterTitle(n)}
+              </button>
+            ))}
+          </div>
           <fieldset className="bv-lock" disabled={restarting}>
             <Join seat={seat} code={code} setCode={setCode} onBusy={setJoining} onSeat={setSeat} />
           </fieldset>
@@ -536,6 +574,11 @@ export function Game() {
               {resume ? "처음부터" : "마을로 들어가기"}
             </button>
           </div>
+          {unsent && (
+            <small role="status">
+              답을 선생님 화면으로 보내는 중이에요. 다 보내면 다른 장을 고를 수 있어요.
+            </small>
+          )}
           {startMsg && <p role="status">{startMsg}</p>}
           {elsewhere && (
             <small>
@@ -559,7 +602,7 @@ export function Game() {
               : "친구들 이야기를 듣고 난 지금은?"}
           </h2>
           <div className="bv-two">
-            {(["open", "closed"] as const).map((id) => (
+            {CHAPTERS[prog.ch].sides.map((id) => (
               <button key={id} onClick={() => setUi({ kind: "reason", choice: id })}>
                 <Eye choice={id} />
                 <strong>{CHOICES[id].title}</strong>

@@ -8,7 +8,7 @@ const ABOUT = "정답이 없는 AI 윤리의 순간을 걸어 다니며 겪고, 
 export const Route = createFileRoute("/village/")({
   head: () => ({
     meta: [
-      { title: "깜박마을 · 1장 등불의 눈" },
+      { title: "깜박마을" },
       { name: "description", content: ABOUT },
       { property: "og:title", content: "깜박마을" },
       { property: "og:description", content: ABOUT },

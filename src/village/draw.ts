@@ -193,7 +193,7 @@ function house(c: Ctx, h: House, warm: boolean) {
   }
 }
 
-/** open 동그란 눈, closed 감은 눈, null 아직 정하지 않음(반쯤 뜬 눈) */
+/** closed 감은 눈, null 아직 정하지 않음(반쯤 뜬 눈), 그 밖에는 동그란 눈 */
 function eye(c: Ctx, x: number, y: number, r: number, mode: Choice | null, look: number) {
   const lid = "#7a4b2c";
   if (mode === "closed") {
@@ -211,7 +211,12 @@ function eye(c: Ctx, x: number, y: number, r: number, mode: Choice | null, look:
   }
 }
 
-function lamp(c: Ctx, p: Pt, mode: Choice | null, look: number) {
+type Letter = "neat" | "wobbly" | null;
+/** 2장: 깜박이 쓰면 모든 등불에 반듯한 편지가, 각자 쓰면 몇 곳에만 삐뚤한 편지가 걸린다 */
+const letterOn = (mode: Choice | null, i: number): Letter =>
+  mode === "write" ? "neat" : mode === "self" && i % 2 === 0 ? "wobbly" : null;
+
+function lamp(c: Ctx, p: Pt, mode: Choice | null, look: number, letter: Letter) {
   const { x, y } = center(p);
   px(c, SHADOW, x - 5, y + 2, 10, 3);
   px(c, INK, x - 2, y - 20, 4, 24);
@@ -223,6 +228,17 @@ function lamp(c: Ctx, p: Pt, mode: Choice | null, look: number) {
   px(c, INK, x - 7, y - 35, 14, 3);
   px(c, INK, x - 3, y - 38, 6, 3);
   eye(c, x, y - 26, 3, mode, look);
+  if (!letter) return;
+  px(c, INK, x + 3, y - 16, 9, 8);
+  px(c, "#fff8e0", x + 4, y - 15, 7, 6);
+  if (letter === "neat") {
+    px(c, "#8a82a6", x + 5, y - 14, 5, 1);
+    px(c, "#8a82a6", x + 5, y - 12, 5, 1);
+  } else {
+    px(c, "#8a82a6", x + 5, y - 14, 3, 1);
+    px(c, "#8a82a6", x + 7, y - 13, 2, 1);
+    px(c, "#8a82a6", x + 6, y - 11, 4, 1);
+  }
 }
 
 const KEEPER_X = (KEEPER_POS.x + 1) * TILE;
@@ -476,8 +492,12 @@ export function drawFrame(c: Ctx, base: HTMLCanvasElement, f: Frame) {
   for (const p of trees) items.push({ y: center(p).y + 4, draw: () => tree(c, p) });
   for (const h of houses)
     items.push({ y: (h.y + 1) * TILE - 4, draw: () => house(c, h, !f.morning) });
-  for (const p of lamps)
-    items.push({ y: center(p).y + 3, draw: () => lamp(c, p, f.eyes, look(center(p).x)) });
+  lamps.forEach((p, i) =>
+    items.push({
+      y: center(p).y + 3,
+      draw: () => lamp(c, p, f.eyes, look(center(p).x), letterOn(f.eyes, i)),
+    }),
+  );
   items.push({ y: KEEPER_Y + 12, draw: () => keeper(c, f.eyes, look(KEEPER_X), t) });
   for (const id of f.night ? [] : (Object.keys(NPCS) as NpcId[])) {
     const p = center(NPCS[id]);
