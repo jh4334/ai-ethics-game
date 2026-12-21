@@ -16,13 +16,23 @@ import {
   type LiveTally,
   type Room,
 } from "@/village/room";
-import { CHOICES, QUESTIONS, REASON_IDS, REASONS, type Choice } from "@/village/story";
+import { keepChapter, loadChapter } from "@/village/state";
+import {
+  CHAPTER_NOS,
+  CHAPTERS,
+  chapterTitle,
+  CHOICES,
+  REASON_IDS,
+  REASONS,
+  type ChapterNo,
+  type Choice,
+} from "@/village/story";
 import {
   add,
   emptyTally,
   parseTally,
   sideTotal,
-  TALLY_KEY,
+  tallyKey,
   type Counts,
   type Tally,
 } from "@/village/tally";
@@ -36,26 +46,38 @@ export const Route = createFileRoute("/village/teacher")({
   component: Teacher,
 });
 
-const SIDES: Choice[] = ["open", "closed"];
+type Sides = readonly [Choice, Choice];
+/** 막대와 점의 색은 어느 장이든 첫째 선택, 둘째 선택 순서다 */
+const tone = (i: number) => (i ? "bt-closed" : "bt-open");
 const POLL_MS = 3000;
 
 /** waiting: 집계를 아직 한 번도 못 받아서 0명인지 알 수 없다 */
-function Bar({ label, counts, waiting }: { label: string; counts: Counts; waiting: boolean }) {
+function Bar({
+  label,
+  counts,
+  waiting,
+  sides,
+}: {
+  label: string;
+  counts: Counts;
+  waiting: boolean;
+  sides: Sides;
+}) {
   return (
     <>
       <h2>{label}</h2>
       <p className="bt-sum">
-        {SIDES.map((s) => (
+        {sides.map((s, i) => (
           <span key={s}>
-            <i className={`bt-${s}`} />
+            <i className={tone(i)} />
             {CHOICES[s].short} {waiting ? "–" : sideTotal(counts, s)}명
           </span>
         ))}
       </p>
       <div className="bt-bar" aria-hidden="true">
-        {SIDES.map((s) => {
+        {sides.map((s, i) => {
           const n = sideTotal(counts, s);
-          return n > 0 && <div key={s} className={`bt-${s}`} style={{ flex: `${n} 1 0` }} />;
+          return n > 0 && <div key={s} className={tone(i)} style={{ flex: `${n} 1 0` }} />;
         })}
       </div>
     </>
@@ -64,22 +86,28 @@ function Bar({ label, counts, waiting }: { label: string; counts: Counts; waitin
 
 /** 인쇄하거나 PDF로 저장할 때만 보이는 한 장. 수업을 닫으면 결과가 지워지므로 남겨 둘 수 있게 한다. */
 function Record({
+  ch,
   tally,
+  waiting,
   moved,
   code,
   day,
 }: {
+  ch: ChapterNo;
   tally: Tally;
+  /** 집계를 아직 못 받았다: 0명이 아니라 모르는 것이다 */
+  waiting: boolean;
   moved: number | null;
   code: string | null;
   day: string;
 }) {
   return (
     <section className="bt-record">
-      <h1>깜박마을 1장. 등불의 눈 · 우리 반의 기록</h1>
+      <h1>깜박마을 {chapterTitle(ch)} · 우리 반의 기록</h1>
       <p>
         {day} · {code ? `수업 코드 ${code}` : "손들기로 셈"}
       </p>
+      {waiting && <p>집계를 아직 받지 못해 아래 숫자는 비어 있습니다.</p>}
       <table>
         <thead>
           <tr>
@@ -88,7 +116,7 @@ function Record({
             <th scope="col">토론 후</th>
           </tr>
         </thead>
-        {SIDES.map((s) => (
+        {CHAPTERS[ch].sides.map((s) => (
           <tbody key={s}>
             <tr className="bt-side">
               <th scope="row">{CHOICES[s].title}</th>
@@ -115,8 +143,10 @@ function Record({
 
 type LinkState = "ok" | "lost" | "gone";
 
-function useLive(room: Room | null) {
-  const [live, setLive] = useState<{ code: string; tally: LiveTally } | null>(null);
+function useLive(room: Room | null, ch: ChapterNo) {
+  // 어느 수업, 어느 장의 숫자인지 함께 둔다
+  const [live, setLive] = useState<{ of: string; tally: LiveTally } | null>(null);
+  const of = room ? `${room.code}/${ch}` : "";
   const [link, setLink] = useState<LinkState>("ok");
   useEffect(() => {
     setLive(null);
@@ -127,13 +157,13 @@ function useLive(room: Room | null) {
     const tick = async () => {
       if (!document.hidden) {
         try {
-          const t = await fetchTally(room);
+          const t = await fetchTally(room, ch);
           if (off) return;
           if (!t) {
             setLive(null);
             return setLink("gone");
           }
-          setLive({ code: room.code, tally: t });
+          setLive({ of, tally: t });
           setLink("ok");
         } catch {
           if (off) return;
@@ -147,15 +177,27 @@ function useLive(room: Room | null) {
       off = true;
       clearTimeout(timer);
     };
-  }, [room]);
-  // 수업이 바뀐 첫 화면에서 앞 수업의 숫자를 보이지 않는다
-  return { live: live && room && live.code === room.code ? live.tally : null, link };
+    // of는 room과 ch로 정해진다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, ch]);
+  // 수업이나 장이 바뀐 첫 화면에서 앞의 숫자를 보이지 않는다
+  return { live: live && live.of === of ? live.tally : null, link };
 }
 
-function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waiting: boolean }) {
+function RoomSign({
+  room,
+  ch,
+  link,
+  waiting,
+}: {
+  room: Room;
+  ch: ChapterNo;
+  link: LinkState;
+  waiting: boolean;
+}) {
   // 어느 수업의 QR인지 함께 둔다. 수업이 바뀐 첫 화면에 앞 수업 QR이 보이지 않게.
   const [qr, setQr] = useState({ code: "", img: "" });
-  const url = `${window.location.origin}/village?c=${room.code}`;
+  const url = `${window.location.origin}/village?c=${room.code}&ch=${ch}`;
   useEffect(() => {
     let off = false;
     QRCode.toDataURL(url, { margin: 1, width: 360 }).then(
@@ -181,7 +223,10 @@ function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waitin
         <strong>
           {room.code.slice(0, 3)} {room.code.slice(3)}
         </strong>
-        <p>QR을 찍거나, 학생 화면에서 숫자를 넣으면 들어옵니다.</p>
+        <p>
+          QR을 찍으면 바로 들어옵니다. 숫자를 넣을 때는 학생 화면에서 장({chapterTitle(ch)})을 먼저
+          고릅니다.
+        </p>
         <p role="status">
           {link === "lost" &&
             (waiting
@@ -194,6 +239,8 @@ function RoomSign({ room, link, waiting }: { room: Room; link: LinkState; waitin
 }
 
 function Teacher() {
+  const [ch, setCh] = useState<ChapterNo>(1);
+  const { sides, questions } = CHAPTERS[ch];
   const [hand, setHand] = useState<Tally>(emptyTally);
   const [room, setRoom] = useState<Room | null>(null);
   const [round, setRound] = useState<keyof Tally>("before");
@@ -201,7 +248,7 @@ function Teacher() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [day, setDay] = useState("");
-  const { live, link } = useLive(room);
+  const { live, link } = useLive(room, ch);
   /** 수업 코드를 만드는 도중 손들기로 바꾸면, 늦게 온 코드는 버린다 */
   const ticket = useRef(0);
   useEffect(
@@ -212,17 +259,25 @@ function Teacher() {
   );
 
   useEffect(() => {
+    setCh(loadChapter());
+    if (ONLINE) setRoom(loadRoom());
+  }, []);
+  // 손들기로 센 숫자는 장마다 따로다
+  useEffect(() => {
+    let kept = emptyTally();
     try {
-      setHand(parseTally(localStorage.getItem(TALLY_KEY)));
+      kept = parseTally(localStorage.getItem(tallyKey(ch)));
     } catch {
       // 저장이 막힌 브라우저
     }
-    if (ONLINE) setRoom(loadRoom());
-  }, []);
+    setHand(kept);
+    setRound("before");
+    setQ(0);
+  }, [ch]);
   const save = (t: Tally) => {
     setHand(t);
     try {
-      localStorage.setItem(TALLY_KEY, JSON.stringify(t));
+      localStorage.setItem(tallyKey(ch), JSON.stringify(t));
     } catch {
       // 저장이 막혀도 이 화면에서는 셀 수 있다
     }
@@ -232,7 +287,7 @@ function Teacher() {
     if (
       room &&
       !window.confirm(
-        "새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
+        "새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 장마다 ‘기록 저장’을 눌러 주세요.",
       )
     )
       return;
@@ -256,7 +311,7 @@ function Teacher() {
   const toHand = () => {
     if (
       !window.confirm(
-        "손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
+        "손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 장마다 ‘기록 저장’을 눌러 주세요.",
       )
     )
       return;
@@ -267,7 +322,7 @@ function Teacher() {
       closeRoom(room);
     }
     if (
-      SIDES.some((s) => sideTotal(hand.before, s) + sideTotal(hand.after, s) > 0) &&
+      sides.some((s) => sideTotal(hand.before, s) + sideTotal(hand.after, s) > 0) &&
       window.confirm("예전에 손들기로 센 숫자가 남아 있어요. 지우고 0부터 셀까요?")
     )
       save(emptyTally());
@@ -316,17 +371,40 @@ function Teacher() {
           <Link to="/village">학생 화면</Link>
         </div>
       </header>
+      <div className="bt-tools bt-chapters" role="group" aria-label="이야기 고르기">
+        {CHAPTER_NOS.map((n) => (
+          <button
+            key={n}
+            aria-pressed={ch === n}
+            onClick={() => {
+              keepChapter(n);
+              setCh(n);
+            }}
+          >
+            {chapterTitle(n)}
+          </button>
+        ))}
+      </div>
       {msg && <p role="alert">{msg}</p>}
-      <Record tally={tally} moved={live ? live.moved : null} code={room?.code ?? null} day={day} />
-      {room && <RoomSign room={room} link={link} waiting={waiting} />}
+      <Record
+        ch={ch}
+        tally={tally}
+        waiting={waiting}
+        moved={live ? live.moved : null}
+        code={room?.code ?? null}
+        day={day}
+      />
+      {room && <RoomSign room={room} ch={ch} link={link} waiting={waiting} />}
 
-      <Bar label="토론 전" counts={tally.before} waiting={waiting} />
-      {round === "after" && <Bar label="토론 후" counts={tally.after} waiting={waiting} />}
+      <Bar label="토론 전" counts={tally.before} waiting={waiting} sides={sides} />
+      {round === "after" && (
+        <Bar label="토론 후" counts={tally.after} waiting={waiting} sides={sides} />
+      )}
       {round === "after" && live && <p className="bt-moved">선택을 바꾼 사람 {live.moved}명</p>}
 
       <h2>{round === "before" ? "토론 전" : "토론 후"}에 고른 까닭</h2>
       <div className="bt-cols">
-        {SIDES.map((s) => (
+        {sides.map((s) => (
           <section key={s}>
             <h2>
               <Eye choice={s} />
@@ -361,10 +439,10 @@ function Teacher() {
 
       <section className="bt-q">
         <h2>
-          이야기 나눌 질문 {q + 1}/{QUESTIONS.length}
+          이야기 나눌 질문 {q + 1}/{questions.length}
         </h2>
-        <p>{QUESTIONS[q]}</p>
-        <button onClick={() => setQ((q + 1) % QUESTIONS.length)}>다음 질문</button>
+        <p>{questions[q]}</p>
+        <button onClick={() => setQ((q + 1) % questions.length)}>다음 질문</button>
       </section>
 
       <details>

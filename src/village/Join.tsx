@@ -37,6 +37,7 @@ export function Join({
         // 선생님이 닫은 수업이면 자리도 잊는다
         dropQr();
         leaveSeat();
+        onSeat(null);
         setCode("");
         setMsg("들어가 있던 수업이 닫혔어요. 선생님께 새 코드를 물어보고 넣어 주세요.");
       } else {

@@ -106,6 +106,7 @@ export const SCENE_AT: Record<SceneId, Pt> = {
   danchu: NPCS.danchu,
   hill: NPCS.duru,
   bori: NPCS.bori,
+  nuruk: NPCS.nuruk,
 };
 
 export const solid: boolean[][] = ground.map((row, y) =>

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 
 import { send, type Seat } from "./room";
 import type { Answer } from "./state";
+import type { ChapterNo } from "./story";
 
 export type SendState = "idle" | "sending" | "sent" | "retry" | "gone";
 
 /** 답이 바뀔 때마다 보내고, 실패하면 5초마다 다시 보낸다. */
 export function useSend(
   seat: Seat | null,
+  ch: ChapterNo,
   first: Answer | undefined,
   last: Answer | undefined,
 ): SendState {
@@ -22,7 +24,7 @@ export function useSend(
     setState("sending");
     const attempt = async () => {
       try {
-        const ok = await send(seat, first, last);
+        const ok = await send(seat, ch, first, last);
         if (!off) setState(ok ? "sent" : "gone");
       } catch {
         if (off) return;
@@ -35,7 +37,7 @@ export function useSend(
       off = true;
       clearTimeout(timer);
     };
-  }, [seat, first, last]);
+  }, [seat, ch, first, last]);
   return state;
 }
 

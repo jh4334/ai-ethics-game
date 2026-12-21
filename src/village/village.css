@@ -122,6 +122,24 @@
   font-size: 0.85em;
 }
 
+.bv-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.bv .bv-chapters button {
+  border: 3px solid var(--paper);
+  color: var(--paper);
+  padding: 0.4em 0.9em;
+  min-height: 48px;
+  font-size: 1.1em;
+}
+.bv .bv-chapters button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
 .bv-row {
   display: flex;
   gap: 12px;
@@ -527,6 +545,9 @@
 .bt button[aria-pressed="true"] {
   background: var(--dusk);
   color: var(--paper);
+}
+.bt-chapters {
+  margin-top: 12px;
 }
 .bt-bar {
   display: flex;

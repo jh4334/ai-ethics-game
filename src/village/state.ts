@@ -1,5 +1,14 @@
-import { MORNING, NIGHT_WALK, NPC_TALK, REASONS, REASON_IDS, SCENE_IDS } from "./story";
-import type { Choice, NpcId, ReasonId, SceneId } from "./story";
+import {
+  CHAPTER_NOS,
+  CHAPTERS,
+  MORNING,
+  NIGHT_WALK,
+  REASONS,
+  REASON_IDS,
+  reasonIds,
+  sceneIds,
+} from "./story";
+import type { ChapterNo, Choice, NpcId, ReasonId, SceneId } from "./story";
 
 export type Phase = "gather" | "night" | "morning" | "discuss" | "done";
 
@@ -8,6 +17,7 @@ export interface Answer {
   reason: ReasonId;
 }
 export interface Progress {
+  ch: ChapterNo;
   phase: Phase;
   heard: ReasonId[];
   seen: SceneId[];
@@ -19,28 +29,58 @@ export interface Progress {
   room?: string;
 }
 
-export const SAVE_KEY = "blink-village-ch1";
+/** 장마다 기록을 따로 둔다 */
+export const saveKey = (ch: ChapterNo) => `blink-village-ch${ch}`;
 export const NEED_PER_SIDE = 2;
 
-export const newProgress = (): Progress => ({ phase: "gather", heard: [], seen: [] });
+const CHAPTER_KEY = "blink-village-chapter";
+const asChapter = (v: unknown) => CHAPTER_NOS.find((n) => String(n) === String(v));
+/** 주소의 ch(선생님 QR), 없으면 이 기기에서 마지막에 고른 장 */
+export function loadChapter(): ChapterNo {
+  try {
+    return (
+      asChapter(new URLSearchParams(window.location.search).get("ch")) ??
+      asChapter(localStorage.getItem(CHAPTER_KEY)) ??
+      1
+    );
+  } catch {
+    return 1;
+  }
+}
+export function keepChapter(ch: ChapterNo) {
+  try {
+    localStorage.setItem(CHAPTER_KEY, String(ch));
+  } catch {
+    // 저장이 막힌 브라우저에서는 새로고침하면 1장부터 보인다
+  }
+}
+
+export const newProgress = (ch: ChapterNo): Progress => ({
+  ch,
+  phase: "gather",
+  heard: [],
+  seen: [],
+});
 
 const heardOn = (p: Progress, side: Choice) => p.heard.filter((r) => REASONS[r].side === side);
 
 export function hear(p: Progress, npc: NpcId): Progress {
-  const r = NPC_TALK[npc].reason;
+  const r = CHAPTERS[p.ch].talk[npc].reason;
   return p.phase !== "gather" || p.heard.includes(r) ? p : { ...p, heard: [...p.heard, r] };
 }
 
 /** 양쪽 이야기를 2개씩은 들어야 정할 수 있다. */
 export function readiness(p: Progress): "more" | "other" | "ready" {
-  const a = heardOn(p, "open").length;
-  const b = heardOn(p, "closed").length;
+  const { sides } = CHAPTERS[p.ch];
+  const a = heardOn(p, sides[0]).length;
+  const b = heardOn(p, sides[1]).length;
   if (a >= NEED_PER_SIDE && b >= NEED_PER_SIDE) return "ready";
   return Math.max(a, b) >= NEED_PER_SIDE ? "other" : "more";
 }
 
-/** 처음엔 직접 들은 근거만, 토론 뒤에는 친구에게 들은 것까지 모두 고를 수 있다. */
+/** 처음엔 직접 들은 근거만, 토론 뒤에는 친구에게 들은 것까지 모두 고를 수 있다. 다른 장의 선택은 고를 수 없다. */
 export function reasonsFor(p: Progress, side: Choice): ReasonId[] {
+  if (!CHAPTERS[p.ch].sides.includes(side)) return [];
   return p.phase === "gather"
     ? heardOn(p, side)
     : REASON_IDS.filter((r) => REASONS[r].side === side);
@@ -64,34 +104,37 @@ export const dawn = (p: Progress): Progress =>
   p.phase === "night" && strolled(p) >= NIGHT_LEN ? { ...p, phase: "morning" } : p;
 
 export function see(p: Progress, s: SceneId): Progress {
-  return p.phase !== "morning" || p.seen.includes(s) ? p : { ...p, seen: [...p.seen, s] };
+  return p.phase !== "morning" || p.seen.includes(s) || !sceneIds(p.ch).includes(s)
+    ? p
+    : { ...p, seen: [...p.seen, s] };
 }
-export const allSeen = (p: Progress) => SCENE_IDS.every((s) => p.seen.includes(s));
+export const allSeen = (p: Progress) => sceneIds(p.ch).every((s) => p.seen.includes(s));
 export const startDiscuss = (p: Progress): Progress =>
   p.phase === "morning" && allSeen(p) ? { ...p, phase: "discuss" } : p;
 
 export function ledger(choice: Choice) {
-  const all = Object.values(MORNING[choice]);
+  const all = MORNING[choice];
   return {
     kept: all.filter((s) => s.kind === "kept").map((s) => s.note),
     given: all.filter((s) => s.kind === "given").map((s) => s.note),
   };
 }
 
-const okAnswer = (a: unknown): a is Answer => {
+const okAnswer = (a: unknown, ch: ChapterNo): a is Answer => {
   const x = a as Answer | undefined;
-  return !!x && REASON_IDS.includes(x.reason) && REASONS[x.reason].side === x.choice;
+  return !!x && reasonIds(ch).includes(x.reason) && REASONS[x.reason].side === x.choice;
 };
 
-/** 저장이 깨졌거나 앞뒤가 안 맞으면 null → 처음부터. */
-export function parseProgress(raw: string | null): Progress | null {
+/** 저장이 깨졌거나 앞뒤가 안 맞으면 null → 처음부터. 장 번호가 없는 예전 기록은 1장이다. */
+export function parseProgress(raw: string | null, ch: ChapterNo): Progress | null {
   if (!raw) return null;
   try {
-    const p = JSON.parse(raw) as Progress;
-    if (!p || !["gather", "night", "morning", "discuss", "done"].includes(p.phase)) return null;
-    if (!Array.isArray(p.heard) || !p.heard.every((r) => REASON_IDS.includes(r))) return null;
-    if (!Array.isArray(p.seen) || !p.seen.every((s) => SCENE_IDS.includes(s))) return null;
-    if (p.phase !== "gather" && !okAnswer(p.first)) return null;
+    const p = { ch: 1, ...(JSON.parse(raw) as object) } as Progress;
+    if (p.ch !== ch) return null;
+    if (!["gather", "night", "morning", "discuss", "done"].includes(p.phase)) return null;
+    if (!Array.isArray(p.heard) || !p.heard.every((r) => reasonIds(ch).includes(r))) return null;
+    if (!Array.isArray(p.seen) || !p.seen.every((s) => sceneIds(ch).includes(s))) return null;
+    if (p.phase !== "gather" && !okAnswer(p.first, ch)) return null;
     if (p.phase !== "gather" && readiness(p) !== "ready") return null;
     if ((p.phase === "discuss" || p.phase === "done") && !allSeen(p)) return null;
     if (p.room !== undefined && !/^\d{6}$/.test(p.room)) return null;
@@ -100,7 +143,7 @@ export function parseProgress(raw: string | null): Progress | null {
       !(Number.isInteger(p.night) && strolled(p) >= 0 && strolled(p) <= NIGHT_LEN)
     )
       return null;
-    if (p.phase === "done" && !okAnswer(p.last)) return null;
+    if (p.phase === "done" && !okAnswer(p.last, ch)) return null;
     return p;
   } catch {
     return null;
