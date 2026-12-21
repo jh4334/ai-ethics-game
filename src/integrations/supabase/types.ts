@@ -77,8 +77,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      village_close: {
+        Args: { p_code: string; p_key: string }
+        Returns: undefined
+      }
       village_exists: { Args: { p_code: string }; Returns: boolean }
       village_open: { Args: Record<PropertyKey, never>; Returns: Json }
+      village_restart: {
+        Args: {
+          p_chapter: number
+          p_code: string
+          p_device: string
+          p_round?: string
+        }
+        Returns: undefined
+      }
       village_tally: {
         Args: { p_chapter: number; p_code: string; p_key: string }
         Returns: Json
