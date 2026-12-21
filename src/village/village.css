@@ -614,6 +614,56 @@
   font-weight: 700;
   padding: 8px 0;
 }
+.bt-record {
+  display: none;
+}
+@media print {
+  .bt {
+    background: #fff;
+    padding: 0;
+    font-size: 12pt;
+    min-height: 0;
+  }
+  .bt > :not(.bt-record) {
+    display: none;
+  }
+  .bt-record {
+    display: block;
+  }
+  .bt-record table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1em 0;
+  }
+  .bt-record th,
+  .bt-record td {
+    border: 1px solid #000;
+    padding: 0.45em 0.7em;
+    text-align: left;
+    font-weight: 400;
+  }
+  .bt-record td,
+  .bt-record thead th + th {
+    width: 6em;
+    text-align: center;
+  }
+  .bt-record thead th,
+  .bt-side th,
+  .bt-side td {
+    font-weight: 700;
+    background: #eee;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .bt-record h2 {
+    margin-top: 1.4em;
+  }
+  .bt-memo {
+    height: 9em;
+    border: 1px solid #000;
+    margin-top: 0.5em;
+  }
+}
 @media (max-width: 720px) {
   .bt-cols {
     grid-template-columns: 1fr;
