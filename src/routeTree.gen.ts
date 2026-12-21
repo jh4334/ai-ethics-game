@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiEthicsGameRouteImport } from './routes/ai-ethics-game'
 import { Route as VillageIndexRouteImport } from './routes/village/index'
+import { Route as VillageGuideRouteImport } from './routes/village/guide'
 import { Route as VillageTeacherRouteImport } from './routes/village/teacher'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const VillageIndexRoute = VillageIndexRouteImport.update({
   path: '/village/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VillageGuideRoute = VillageGuideRouteImport.update({
+  id: '/village/guide',
+  path: '/village/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VillageTeacherRoute = VillageTeacherRouteImport.update({
   id: '/village/teacher',
   path: '/village/teacher',
@@ -38,12 +44,14 @@ const VillageTeacherRoute = VillageTeacherRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
+  '/village/guide': typeof VillageGuideRoute
   '/village/teacher': typeof VillageTeacherRoute
   '/village/': typeof VillageIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
+  '/village/guide': typeof VillageGuideRoute
   '/village/teacher': typeof VillageTeacherRoute
   '/village': typeof VillageIndexRoute
 }
@@ -51,20 +59,34 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-ethics-game': typeof AiEthicsGameRoute
+  '/village/guide': typeof VillageGuideRoute
   '/village/teacher': typeof VillageTeacherRoute
   '/village/': typeof VillageIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ai-ethics-game' | '/village/teacher' | '/village/'
+  fullPaths:
+    | '/'
+    | '/ai-ethics-game'
+    | '/village/guide'
+    | '/village/teacher'
+    | '/village/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ai-ethics-game' | '/village/teacher' | '/village'
-  id: '__root__' | '/' | '/ai-ethics-game' | '/village/teacher' | '/village/'
+  to:
+    '/' | '/ai-ethics-game' | '/village/guide' | '/village/teacher' | '/village'
+  id:
+    | '__root__'
+    | '/'
+    | '/ai-ethics-game'
+    | '/village/guide'
+    | '/village/teacher'
+    | '/village/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiEthicsGameRoute: typeof AiEthicsGameRoute
+  VillageGuideRoute: typeof VillageGuideRoute
   VillageTeacherRoute: typeof VillageTeacherRoute
   VillageIndexRoute: typeof VillageIndexRoute
 }
@@ -92,6 +114,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VillageIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/village/guide': {
+      id: '/village/guide'
+      path: '/village/guide'
+      fullPath: '/village/guide'
+      preLoaderRoute: typeof VillageGuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/village/teacher': {
       id: '/village/teacher'
       path: '/village/teacher'
@@ -105,6 +134,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiEthicsGameRoute: AiEthicsGameRoute,
+  VillageGuideRoute: VillageGuideRoute,
   VillageTeacherRoute: VillageTeacherRoute,
   VillageIndexRoute: VillageIndexRoute,
 }

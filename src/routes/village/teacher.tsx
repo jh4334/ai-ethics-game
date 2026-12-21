@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { LessonFlow } from "@/village/LessonFlow";
 import { Eye } from "@/village/parts";
 import {
   closeRoom,
@@ -311,6 +312,7 @@ function Teacher() {
           <button onClick={print} disabled={waiting}>
             기록 저장
           </button>
+          <Link to="/village/guide">수업 안내</Link>
           <Link to="/village">학생 화면</Link>
         </div>
       </header>
@@ -367,26 +369,7 @@ function Teacher() {
 
       <details>
         <summary>40분 수업 흐름</summary>
-        <ol>
-          <li>15분: 각자 마을을 걸으며 이야기를 듣고, 정하고, 아침 마을을 둘러봅니다.</li>
-          <li>
-            5분: 까닭을 하나씩 함께 읽습니다. 수업 코드를 쓰면 숫자가 저절로 올라가고, 쓰지 않으면
-            손을 들게 하고 +를 눌러 셉니다.
-          </li>
-          <li>
-            15분: 다르게 고른 친구끼리 까닭을 묻고 답합니다. 모두 같은 쪽을 골랐다면 옆 친구와 짝을
-            지어, 한 사람이 카드에 적힌 질문을 읽고 반대쪽이 되어 묻습니다. 어느 쪽도 정답이라고
-            말하지 않습니다.
-          </li>
-          <li>
-            5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께
-            봅니다.
-          </li>
-          <li>
-            끝나면 ‘기록 저장’을 눌러 결과를 인쇄하거나 PDF로 남깁니다. 새 코드를 열면 앞 수업의
-            결과는 지워집니다.
-          </li>
-        </ol>
+        <LessonFlow />
         <p>
           {ONLINE
             ? "수업 코드를 쓰면 기기 한 대가 한 표입니다. 이름은 받지 않고, 임의로 만든 기기 번호와 고른 답만 저장합니다. 30일이 지난 수업은 다음 수업을 열 때 지웁니다."
