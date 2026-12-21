@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Eye } from "@/village/parts";
 import {
@@ -57,6 +58,57 @@ function Bar({ label, counts, waiting }: { label: string; counts: Counts; waitin
         })}
       </div>
     </>
+  );
+}
+
+/** 인쇄하거나 PDF로 저장할 때만 보이는 한 장. 수업을 닫으면 결과가 지워지므로 남겨 둘 수 있게 한다. */
+function Record({
+  tally,
+  moved,
+  code,
+  day,
+}: {
+  tally: Tally;
+  moved: number | null;
+  code: string | null;
+  day: string;
+}) {
+  return (
+    <section className="bt-record">
+      <h1>깜박마을 1장. 등불의 눈 · 우리 반의 기록</h1>
+      <p>
+        {day} · {code ? `수업 코드 ${code}` : "손들기로 셈"}
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">고른 것과 까닭</th>
+            <th scope="col">토론 전</th>
+            <th scope="col">토론 후</th>
+          </tr>
+        </thead>
+        {SIDES.map((s) => (
+          <tbody key={s}>
+            <tr className="bt-side">
+              <th scope="row">{CHOICES[s].title}</th>
+              <td>{sideTotal(tally.before, s)}명</td>
+              <td>{sideTotal(tally.after, s)}명</td>
+            </tr>
+            {REASON_IDS.filter((r) => REASONS[r].side === s).map((r) => (
+              <tr key={r}>
+                <th scope="row">{REASONS[r].label}</th>
+                <td>{tally.before[r]}</td>
+                <td>{tally.after[r]}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      {moved !== null && <p>토론 뒤에 선택을 바꾼 사람 {moved}명</p>}
+      <p>이름은 받지 않았고, 기기 한 대를 한 명으로 셌습니다.</p>
+      <h2>수업 메모</h2>
+      <div className="bt-memo" />
+    </section>
   );
 }
 
@@ -147,6 +199,7 @@ function Teacher() {
   const [q, setQ] = useState(0);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState("");
   const { live, link } = useLive(room);
   /** 수업 코드를 만드는 도중 손들기로 바꾸면, 늦게 온 코드는 버린다 */
   const ticket = useRef(0);
@@ -175,7 +228,13 @@ function Teacher() {
   };
 
   const open = async () => {
-    if (room && !window.confirm("새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
+    if (
+      room &&
+      !window.confirm(
+        "새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
+      )
+    )
+      return;
     if (ticket.current < 0) ticket.current = 0;
     const mine = ++ticket.current;
     setBusy(true);
@@ -194,7 +253,12 @@ function Teacher() {
     setBusy(false);
   };
   const toHand = () => {
-    if (!window.confirm("손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요.")) return;
+    if (
+      !window.confirm(
+        "손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
+      )
+    )
+      return;
     ticket.current++;
     setBusy(false);
     if (room) {
@@ -217,6 +281,11 @@ function Teacher() {
 
   const waiting = !!room && !live;
   const tally: Tally = room ? (live ?? emptyTally()) : hand;
+  const print = () => {
+    // 인쇄 창이 뜨기 전에 날짜가 종이에 들어가 있어야 한다
+    flushSync(() => setDay(new Date().toLocaleDateString("ko-KR", { dateStyle: "long" })));
+    window.print();
+  };
 
   return (
     <main className="bt">
@@ -239,10 +308,14 @@ function Teacher() {
           ) : (
             <button onClick={resetHand}>숫자 지우기</button>
           )}
+          <button onClick={print} disabled={waiting}>
+            기록 저장
+          </button>
           <Link to="/village">학생 화면</Link>
         </div>
       </header>
       {msg && <p role="alert">{msg}</p>}
+      <Record tally={tally} moved={live ? live.moved : null} code={room?.code ?? null} day={day} />
       {room && <RoomSign room={room} link={link} waiting={waiting} />}
 
       <Bar label="토론 전" counts={tally.before} waiting={waiting} />
@@ -308,6 +381,10 @@ function Teacher() {
           <li>
             5분: 학생은 “이야기하고 왔어요”를 눌러 다시 고르고, 선생님은 ‘토론 후’로 바꿔 함께
             봅니다.
+          </li>
+          <li>
+            끝나면 ‘기록 저장’을 눌러 결과를 인쇄하거나 PDF로 남깁니다. 새 코드를 열면 앞 수업의
+            결과는 지워집니다.
           </li>
         </ol>
         <p>
