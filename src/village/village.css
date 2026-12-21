@@ -12,7 +12,8 @@
 }
 
 .bv,
-.bt {
+.bt,
+.bg {
   --ink: #241f3a;
   --paper: #fff8e0;
   --lamp: #f2c14e;
@@ -662,6 +663,98 @@
     height: 9em;
     border: 1px solid #000;
     margin-top: 0.5em;
+  }
+}
+/* 수업 안내 */
+.bg {
+  min-height: 100dvh;
+  background: #f6efd9;
+  padding: clamp(16px, 3vw, 44px);
+  font-size: clamp(16px, 1.2vw, 20px);
+  line-height: 1.55;
+  max-width: 60em;
+  margin: 0 auto;
+}
+.bg header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8em;
+}
+.bg h1 {
+  font-size: 1.5em;
+  font-weight: 700;
+}
+.bg h2 {
+  font-size: 1.15em;
+  font-weight: 700;
+  margin: 1.1em 0 0.3em;
+  border-bottom: 2px solid var(--ink);
+}
+.bg h3,
+.bg b {
+  font-weight: 700;
+}
+.bg ul {
+  list-style: disc;
+}
+.bg ol {
+  list-style: decimal;
+}
+.bg ul,
+.bg ol {
+  padding-left: 1.4em;
+}
+.bg li {
+  margin: 0.2em 0;
+}
+.bg li small {
+  white-space: nowrap;
+}
+.bg small {
+  font-size: 0.88em;
+  opacity: 0.8;
+}
+.bg button {
+  border: 3px solid var(--ink);
+  background: #fff;
+  min-height: 46px;
+  padding: 0.3em 0.9em;
+}
+.bg-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 2em;
+}
+@media (max-width: 720px) {
+  .bg-cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 13mm 15mm;
+  }
+  .bg {
+    background: #fff;
+    padding: 0;
+    min-height: 0;
+    max-width: none;
+    font-size: 10pt;
+    line-height: 1.42;
+  }
+  .bg .bt-tools {
+    display: none;
+  }
+  .bg h2 {
+    margin-top: 0.75em;
+    border-bottom-width: 1px;
+  }
+  .bg-cols {
+    grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 720px) {
