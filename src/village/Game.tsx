@@ -151,6 +151,13 @@ export function Game() {
   }, [ch]);
   /** 답을 아직 못 보냈으면 장을 바꾸지 못한다. 바꾸면 다시 보내기가 멈춘다. */
   const unsent = sendState === "sending" || sendState === "retry";
+  /** 들어가 있는 수업에서 선생님이 연 장. 수업에 들어오면 첫 화면은 그 장을 따른다. */
+  const [classCh, setClassCh] = useState<ChapterNo | null>(null);
+  useEffect(() => {
+    if (!seat || !classCh || classCh === ch || unsent || ui.kind !== "title") return;
+    keepChapter(classCh);
+    setCh(classCh);
+  }, [seat, classCh, ch, unsent, ui.kind]);
   /** 다른 수업에서(또는 코드 없이) 고른 답이 있는 기록은 이 수업에서 이어서 하지 않는다 */
   const elsewhere = !!(seat && saved?.first && saved.room !== seat.code);
   const resume = elsewhere ? null : saved;
@@ -542,7 +549,7 @@ export function Game() {
               <button
                 key={n}
                 aria-pressed={ch === n}
-                disabled={restarting || joining || (unsent && ch !== n)}
+                disabled={restarting || joining || ((unsent || !!(seat && classCh)) && ch !== n)}
                 onClick={() => {
                   keepChapter(n);
                   setCh(n);
@@ -554,7 +561,14 @@ export function Game() {
             ))}
           </div>
           <fieldset className="bv-lock" disabled={restarting}>
-            <Join seat={seat} code={code} setCode={setCode} onBusy={setJoining} onSeat={setSeat} />
+            <Join
+              seat={seat}
+              code={code}
+              setCode={setCode}
+              onBusy={setJoining}
+              onSeat={setSeat}
+              onChapter={setClassCh}
+            />
           </fieldset>
           <div className="bv-row">
             {resume && (

@@ -1,6 +1,6 @@
 import type { Answer } from "./state";
 import { emptyTally, type Tally } from "./tally";
-import { REASON_IDS, type ChapterNo } from "./story";
+import { CHAPTER_NOS, REASON_IDS, type ChapterNo } from "./story";
 
 /**
  * 수업 코드로 답을 모으는 통신. DB 함수는 docs/village-db.sql 에 있다.
@@ -62,9 +62,11 @@ export const loadSeat = () => parseSeat(read(SEAT_KEY), Date.now());
 /** 기기 번호는 남겨 둔다. 같은 수업에 다시 들어왔을 때 두 표가 되지 않는다. */
 export const leaveSeat = () => write(SEAT_KEY, { ...(read(SEAT_KEY) as Seat | null), at: 0 });
 
-/** 없는 코드면 null */
-export async function join(code: string): Promise<Seat | null> {
-  if (!isCode(code) || (await rpc("village_exists", { p_code: code })) !== true) return null;
+/** 없는 코드면 null. ch는 선생님이 그 수업에서 연 장이다. */
+export async function join(code: string): Promise<{ seat: Seat; ch: ChapterNo } | null> {
+  if (!isCode(code)) return null;
+  const n = await rpc("village_chapter", { p_code: code });
+  if (typeof n !== "number") return null;
   const old = read(SEAT_KEY) as Seat | null;
   // 다른 수업에 갔다 돌아와도 한 수업에 두 표가 되지 않게, 기기 번호는 바꾸지 않는다
   const device = typeof old?.device === "string" ? old.device : crypto.randomUUID();
@@ -72,7 +74,7 @@ export async function join(code: string): Promise<Seat | null> {
   const now = loadSeat();
   const seat = { code, device, at: now?.code === code ? now.at : Date.now() };
   write(SEAT_KEY, seat);
-  return seat;
+  return { seat, ch: CHAPTER_NOS.find((c) => c === n) ?? 1 };
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -147,6 +149,9 @@ export const closeRoom = (room: Room) => {
 export const endRoom = (room: Room) =>
   rpcV2("village_close", { p_code: room.code, p_key: room.key }).catch(() => undefined);
 export const saveRoom = (room: Room) => write(ROOM_KEY, room);
+/** 학생이 코드만 넣어도 이 장으로 열리게, 수업에 지금 하는 장을 적어 둔다 */
+export const setRoomChapter = (room: Room, ch: ChapterNo) =>
+  rpc("village_set_chapter", { p_code: room.code, p_key: room.key, p_chapter: ch });
 
 export async function openRoom(): Promise<Room> {
   const r = (await rpc("village_open")) as Room;

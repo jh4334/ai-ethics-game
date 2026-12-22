@@ -13,6 +13,7 @@ import {
   ONLINE,
   openRoom,
   saveRoom,
+  setRoomChapter,
   type LiveTally,
   type Room,
 } from "@/village/room";
@@ -142,6 +143,7 @@ function Record({
 }
 
 type LinkState = "ok" | "lost" | "gone";
+type Sheet = { ch: ChapterNo; tally: Tally; moved: number | null };
 
 function useLive(room: Room | null, ch: ChapterNo) {
   // 어느 수업, 어느 장의 숫자인지 함께 둔다
@@ -223,10 +225,7 @@ function RoomSign({
         <strong>
           {room.code.slice(0, 3)} {room.code.slice(3)}
         </strong>
-        <p>
-          QR을 찍으면 바로 들어옵니다. 숫자를 넣을 때는 학생 화면에서 장({chapterTitle(ch)})을 먼저
-          고릅니다.
-        </p>
+        <p>학생이 QR을 찍거나 숫자를 넣으면 ‘{chapterTitle(ch)}’ 이야기가 열립니다.</p>
         <p role="status">
           {link === "lost" &&
             (waiting
@@ -262,6 +261,21 @@ function Teacher() {
     setCh(loadChapter());
     if (ONLINE) setRoom(loadRoom());
   }, []);
+  // 학생이 코드만 넣어도 이 장으로 열리게, 수업에 지금 하는 장을 적어 둔다. 실패하면 다시 한다.
+  useEffect(() => {
+    if (!room) return;
+    let off = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = () =>
+      setRoomChapter(room, ch).catch(() => {
+        if (!off) timer = setTimeout(attempt, 5000);
+      });
+    void attempt();
+    return () => {
+      off = true;
+      clearTimeout(timer);
+    };
+  }, [room, ch]);
   // 손들기로 센 숫자는 장마다 따로다
   useEffect(() => {
     let kept = emptyTally();
@@ -287,7 +301,7 @@ function Teacher() {
     if (
       room &&
       !window.confirm(
-        "새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 장마다 ‘기록 저장’을 눌러 주세요.",
+        "새 코드로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
       )
     )
       return;
@@ -311,7 +325,7 @@ function Teacher() {
   const toHand = () => {
     if (
       !window.confirm(
-        "손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 장마다 ‘기록 저장’을 눌러 주세요.",
+        "손들기로 바꿀까요? 지금 수업은 닫히고 결과는 지워져요. 남기려면 먼저 ‘기록 저장’을 눌러 주세요.",
       )
     )
       return;
@@ -337,9 +351,29 @@ function Teacher() {
 
   const waiting = !!room && !live;
   const tally: Tally = room ? (live ?? emptyTally()) : hand;
-  const print = () => {
-    // 인쇄 창이 뜨기 전에 날짜가 종이에 들어가 있어야 한다
-    flushSync(() => setDay(new Date().toLocaleDateString("ko-KR", { dateStyle: "long" })));
+  /** 같은 수업(또는 손들기)에서 다른 장도 했으면 그 기록도 함께 인쇄한다 */
+  const [more, setMore] = useState<Sheet[]>([]);
+  const print = async () => {
+    const others: Sheet[] = [];
+    setMsg("");
+    for (const n of CHAPTER_NOS) {
+      if (n === ch) continue;
+      try {
+        const t = room ? await fetchTally(room, n) : parseTally(localStorage.getItem(tallyKey(n)));
+        if (!t) continue;
+        const voted = CHAPTERS[n].sides.some(
+          (s) => sideTotal(t.before, s) + sideTotal(t.after, s) > 0,
+        );
+        if (voted) others.push({ ch: n, tally: t, moved: room ? (t as LiveTally).moved : null });
+      } catch {
+        setMsg(`${chapterTitle(n)}의 기록은 받지 못해 빠졌습니다. 다시 눌러 주세요.`);
+      }
+    }
+    // 인쇄 창이 뜨기 전에 날짜와 다른 장의 기록이 종이에 들어가 있어야 한다
+    flushSync(() => {
+      setDay(new Date().toLocaleDateString("ko-KR", { dateStyle: "long" }));
+      setMore(others);
+    });
     window.print();
   };
 
@@ -364,7 +398,7 @@ function Teacher() {
           ) : (
             <button onClick={resetHand}>숫자 지우기</button>
           )}
-          <button onClick={print} disabled={waiting}>
+          <button onClick={() => void print()} disabled={waiting}>
             기록 저장
           </button>
           <Link to="/village/guide">수업 안내</Link>
@@ -394,6 +428,17 @@ function Teacher() {
         code={room?.code ?? null}
         day={day}
       />
+      {more.map((m) => (
+        <Record
+          key={m.ch}
+          ch={m.ch}
+          tally={m.tally}
+          waiting={false}
+          moved={m.moved}
+          code={room?.code ?? null}
+          day={day}
+        />
+      ))}
       {room && <RoomSign room={room} ch={ch} link={link} waiting={waiting} />}
 
       <Bar label="토론 전" counts={tally.before} waiting={waiting} sides={sides} />
