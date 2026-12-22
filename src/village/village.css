@@ -652,6 +652,9 @@
   .bt-record {
     display: block;
   }
+  .bt-record + .bt-record {
+    break-before: page;
+  }
   .bt-record table {
     width: 100%;
     border-collapse: collapse;

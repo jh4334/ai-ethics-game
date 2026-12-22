@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { cleanCode, join, leaveSeat, loadSeat, ONLINE, type Seat } from "./room";
+import type { ChapterNo } from "./story";
 
 /** 첫 화면의 수업 코드 칸. DB가 꺼져 있으면 아무것도 보이지 않는다. */
 export function Join({
@@ -9,6 +10,7 @@ export function Join({
   setCode,
   onBusy,
   onSeat,
+  onChapter,
 }: {
   seat: Seat | null;
   /** 칸에 적힌 숫자. 시작 버튼도 적힌 코드로 먼저 들어가야 해서 밖에 둔다 */
@@ -16,6 +18,8 @@ export function Join({
   setCode: (code: string) => void;
   onBusy: (busy: boolean) => void;
   onSeat: (s: Seat | null) => void;
+  /** 들어간 수업에서 선생님이 연 장 */
+  onChapter: (ch: ChapterNo) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -32,7 +36,8 @@ export function Join({
       const s = await join(value);
       if (s) {
         dropQr();
-        onSeat(s);
+        onChapter(s.ch);
+        onSeat(s.seat);
       } else if (loadSeat()?.code === value) {
         // 선생님이 닫은 수업이면 자리도 잊는다
         dropQr();
