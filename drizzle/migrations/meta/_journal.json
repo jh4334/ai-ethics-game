@@ -22,6 +22,13 @@
       "when": 1797858266134,
       "tag": "0002_village_vote_chapter_2",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797940671703,
+      "tag": "0003_village_class_chapter",
+      "breakpoints": true
     }
   ]
 }
